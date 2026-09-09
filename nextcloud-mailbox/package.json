@@ -1,0 +1,26 @@
+{
+  "name": "nextcloud-mailbox",
+  "version": "0.1.0",
+  "description": "Migrate CalDAV calendars and CardDAV contacts from Nextcloud to mailbox.org (Open-Xchange)",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "migrate": "node --env-file=.env node_modules/tsx/dist/cli.mjs src/cli/migrate.ts",
+    "test": "vitest --run",
+    "check": "biome check --write src/ tests/"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "ical.js": "^2.2.1",
+    "tsdav": "^2.1.6"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.3.12",
+    "@types/node": "^24.10.9",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "4.0.17"
+  }
+}

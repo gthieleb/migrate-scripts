@@ -1,0 +1,13 @@
+{
+  "name": "migrate-scripts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Collection of migration scripts (Nextcloud -> mailbox.org and more)",
+  "license": "MIT",
+  "workspaces": [
+    "nextcloud-mailbox"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

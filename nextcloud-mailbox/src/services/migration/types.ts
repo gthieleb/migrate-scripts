@@ -1,0 +1,45 @@
+// Shared types for the Nextcloud -> mailbox.org migration tooling.
+// Keep this file free of imports so it can be used from CLI and services.
+
+export type DavKind = "calendar" | "addressbook";
+
+export interface DavCollection {
+  readonly kind: DavKind;
+  name: string;
+  url: string;
+}
+
+export interface DavObject {
+  readonly uid: string;
+  data: string;
+  etag?: string;
+  sourceUrl: string;
+}
+
+export type PutOutcome = "created" | "skipped-existing" | "failed";
+
+export interface CollectionReport {
+  readonly kind: DavKind;
+  readonly source: string;
+  readonly target: string;
+  // Mutable counters: the report object is an accumulator that the runner
+  // fills during migration (documented builder-style mutation).
+  fetched: number;
+  created: number;
+  skippedExisting: number;
+  failed: number;
+  errors: string[];
+}
+
+export interface MigrationReport {
+  readonly startedAt: string;
+  readonly finishedAt: string;
+  readonly dryRun: boolean;
+  readonly collections: CollectionReport[];
+  readonly totals: {
+    readonly fetched: number;
+    created: number;
+    skippedExisting: number;
+    failed: number;
+  };
+}
