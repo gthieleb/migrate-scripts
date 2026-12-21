@@ -10,7 +10,7 @@
 ## 2. Pipeline
 
 - [x] 2.1 CI-Workflow auf `npm ci`, Testlauf, `tsc --noEmit` und `biome ci` umstellen. Prüfen: `act`-Ersatz entfällt, deshalb lokale Gegenprobe mit denselben Kommandos in einem leeren `node_modules`-Zustand (`npm ci` erneut) mit Exit-Code 0.
-- [ ] 2.2 Branch pushen und den Pipeline-Lauf auf Node 20 und 22 beobachten. Prüfen: `gh run list` zeigt für beide Versionen Erfolg.
+- [x] 2.2 Branch pushen und den Pipeline-Lauf auf Node 20 und 22 beobachten. Prüfen: `gh run list` zeigt für beide Versionen Erfolg.
 
 ## 3. Live-Lauf vorbereiten
 
