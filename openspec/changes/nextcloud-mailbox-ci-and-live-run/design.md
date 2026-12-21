@@ -57,11 +57,11 @@ und die Werte werden über einen Kanal eingesetzt, nicht im Gesprächsverlauf ge
 
 **7. Auswahl und Zuordnung stehen in einer JSON-Datei, das Skript bleibt dünn.**
 Entschieden am 2026-12-21: der Nutzer startet den Lauf selbst und will die Einstellungen ohne Codeänderung
-anpassen. Deshalb liest die CLI die Datei (`--config`), statt dass ein Shell-Skript Argumente
+anpassen. Deshalb liest die CLI die Datei (`--config`), statt dass das Startskript Argumente
 zusammensetzt. Vorteile: das Einlesen ist in TypeScript testbar, Tippfehler in Schlüsseln fallen auf,
-und Befehlszeilenangaben können die Datei übersteuern. `migrate.sh` prüft nur `.env`, reicht Argumente
-durch und übernimmt den Exit-Code. Alternative wäre ein reines Shell-Skript mit fester Argumentliste
-gewesen, dann wäre jede Änderung an der Auswahl eine Codeänderung.
+und Befehlszeilenangaben können die Datei übersteuern. `migrate.py` prüft nur `.env`, reicht Argumente
+durch und übernimmt den Exit-Code. Das Startskript ist Python, nicht Shell (Vorgabe des Nutzers vom 2026-12-21). Alternative wäre eine
+feste Argumentliste direkt im Skript gewesen, dann wäre jede Änderung an der Auswahl eine Codeänderung.
 
 ## Risks / Trade-offs
 
