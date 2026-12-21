@@ -31,9 +31,9 @@
 
 ## 5. Drosselung und Fehlerdiagnose
 
-- [ ] 5.1 Drosselung einbauen: Pause zwischen Schreibzugriffen mit einstellbarem Wert und sicherem Standard, konfigurierbar über `--delay` und Konfigurationsdatei. Prüfen: Tests decken Standard, Überschreiben und die Wirkung auf die Aufrufreihenfolge ab.
-- [ ] 5.2 Wiederholung bei 429 und 5xx mit `Retry-After` und wachsendem Abstand, begrenzte Versuchszahl, danach Fehlerzählung ohne Abbruch. Prüfen: Tests mit nachgestellten Antworten 429, 500 und dauerhafter Ablehnung.
-- [ ] 5.3 Fehlermeldungen um Statuscode und kurzen Antwortauszug ergänzen. Prüfen: Test prüft, dass die Meldung beides enthält.
+- [x] 5.1 Drosselung einbauen: Pause zwischen Schreibzugriffen mit einstellbarem Wert und sicherem Standard, konfigurierbar über `--delay` und Konfigurationsdatei. Prüfen: Tests decken Standard, Überschreiben und die Wirkung auf die Aufrufreihenfolge ab.
+- [x] 5.2 Wiederholung bei 429 und 5xx mit `Retry-After` und wachsendem Abstand, begrenzte Versuchszahl, danach Fehlerzählung ohne Abbruch. Prüfen: Tests mit nachgestellten Antworten 429, 500 und dauerhafter Ablehnung.
+- [x] 5.3 Fehlermeldungen um Statuscode und kurzen Antwortauszug ergänzen. Prüfen: Test prüft, dass die Meldung beides enthält.
 - [ ] 5.4 Ursache der 353 abgelehnten Kalenderobjekte (Status 400) mit dem erweiterten Fehlertext bestimmen und dokumentieren. Prüfen: Ursache benannt, Entscheidung getroffen, ob diese Objekte übertragen werden können.
 
 ## 6. Übertragung durchführen
