@@ -6,3 +6,5 @@ migration-report.json
 *-report.json
 __pycache__/
 *.pyc
+.env.*
+!.env.example

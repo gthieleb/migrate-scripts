@@ -117,6 +117,20 @@ Beim Schreiben MUST der Ressourcenname eines Objekts auf der Zielseite die Kennu
 - **WHEN** eine Kennung ein Zeichen enthält, das im Pfad nicht zulässig ist
 - **THEN** wird dieses Zeichen kodiert, der Rest der Kennung bleibt unverändert
 
+### Requirement: Zeitfilter auch beim Übertragen
+
+Mit `--since <datum>` MUST das Werkzeug auch beim Schreiben zur Zielseite nur Termine übertragen, deren Beginn am Stichtag oder danach liegt, sowie wiederkehrende Termine, deren Vorkommen am Stichtag oder danach liegen kann. Kontakte MUST unberührt bleiben. Der Bericht MUST je Kalender die Zahl der wegen des Stichtags ausgelassenen Termine nennen. Die Regel für den Stichtag MUST dieselbe sein wie beim Export.
+
+#### Scenario: Termin vor dem Stichtag wird nicht geschrieben
+
+- **WHEN** ein Lauf mit `--since 2025-01-01 --write` läuft und ein Termin beginnt 2019 ohne Wiederholung
+- **THEN** wird dieser Termin nicht zur Zielseite übertragen und im Bericht als ausgelassen gezählt
+
+#### Scenario: Wiederkehrender Termin bleibt
+
+- **WHEN** derselbe Lauf einen Termin von 2019 trifft, der sich jährlich ohne Ende wiederholt
+- **THEN** wird er übertragen
+
 ### Requirement: Bericht als Datei
 
 Auf Anforderung (`--report <pfad>`) MUST das Werkzeug einen Bericht schreiben, der je Kollektion die Anzahl übertragener, übersprungener und fehlgeschlagener Objekte enthält.
