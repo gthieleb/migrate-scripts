@@ -63,6 +63,15 @@ und Befehlszeilenangaben können die Datei übersteuern. `migrate.py` prüft nur
 durch und übernimmt den Exit-Code. Das Startskript ist Python, nicht Shell (Vorgabe des Nutzers vom 2026-12-21). Alternative wäre eine
 feste Argumentliste direkt im Skript gewesen, dann wäre jede Änderung an der Auswahl eine Codeänderung.
 
+**8. Übertragung per Datei-Import statt tausender Schreibzugriffe.**
+Entschieden am 2026-12-21 nach einem echten Lauf: mailbox.org hat nach rund 2100 Objekten mit 429 gebremst.
+Nextcloud exportiert einen ganzen Kalender oder ein ganzes Adressbuch in einer Anfrage (`?export` liefert
+eine fertige `.ics` beziehungsweise `.vcf`). mailbox.org importiert solche Dateien über das Kontextmenü von
+Kalender und Adressbuch. Damit sind es fünf Dateien statt 5808 Schreibzugriffe. Die Drosselung im Werkzeug
+bleibt trotzdem bestehen, weil sie für spätere Läufe und andere Ziele gebraucht wird. Katjas Kalender wird
+vor dem Import auf Termine ab dem 2025-01-01 gefiltert; wiederkehrende Termine bleiben, wenn ihr Vorkommen
+2025 oder später liegen kann.
+
 ## Risks / Trade-offs
 
 - [Der Live-Lauf schreibt in das echte Konto und lässt sich nicht rückgängig machen] → Trockenlauf

@@ -38,10 +38,14 @@
 
 ## 6. Übertragung durchführen
 
-- [ ] 6.1 `./migrate.py --write` ausführen. Prüfen: Bericht `migration-report.json` liegt vor, Zahlen entsprechen dem Trockenlauf abzüglich der bereits vorhandenen Objekte.
-- [ ] 6.2 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im mailbox.org-Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
-- [ ] 6.3 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene und übersprungene Mengen, aufgetretene Besonderheiten). Prüfen: Abschnitt vorhanden und mit den Zahlen aus `migration-report.json` konsistent.
-- [ ] 6.4 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
+- [ ] 6.1 Export aus Nextcloud über den DAV-Endpunkt `?export` je Kalender und Adressbuch, Ablage unter `/tmp/opencode/export`. Prüfen: je Datei die Zahl der VEVENT beziehungsweise VCARD melden.
+- [ ] 6.2 Katjas Kalenderexport auf Termine ab 2025-01-01 filtern, wiederkehrende Termine mit Vorkommen ab 2025 einschließen. Prüfen: Anzahl vor und nach dem Filter nennen.
+- [ ] 6.3 Ziel aufräumen: den bereits teilbefüllten Kalender `Personal (katja)` im mailbox.org löschen, damit nur der gefilterte Bestand importiert wird. Prüfen: Kalender fehlt in der Kalenderliste.
+- [ ] 6.4 Import über die Oberfläche: `Personal (katja)` mit der gefilterten Datei, `Kontakte` und `Kontakte (katja)` mit den Adressbuchdateien. Prüfen: Importmeldung nennt importierte und übersprungene Einträge.
+- [ ] 6.5 Zahlen auf der Zielseite gegen die Quelle prüfen (Kalender und Adressbücher). Prüfen: Differenz je Kollektion ist erklärt.
+- [ ] 6.6 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im mailbox.org-Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
+- [ ] 6.7 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene und übersprungene Mengen, aufgetretene Besonderheiten). Prüfen: Abschnitt vorhanden und mit den Zahlen aus `migration-report.json` konsistent.
+- [ ] 6.8 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
 
 ## 7. Vorprüfung vor dem Commit
 
