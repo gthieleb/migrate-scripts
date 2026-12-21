@@ -38,14 +38,15 @@
 
 ## 6. Übertragung durchführen
 
-- [ ] 6.1 Export aus Nextcloud über den DAV-Endpunkt `?export` je Kalender und Adressbuch, Ablage unter `/tmp/opencode/export`. Prüfen: je Datei die Zahl der VEVENT beziehungsweise VCARD melden.
-- [ ] 6.2 Katjas Kalenderexport auf Termine ab 2025-01-01 filtern, wiederkehrende Termine mit Vorkommen ab 2025 einschließen. Prüfen: Anzahl vor und nach dem Filter nennen.
-- [ ] 6.3 Ziel aufräumen: den bereits teilbefüllten Kalender `Personal (katja)` im mailbox.org löschen, damit nur der gefilterte Bestand importiert wird. Prüfen: Kalender fehlt in der Kalenderliste.
-- [ ] 6.4 Import über die Oberfläche: `Personal (katja)` mit der gefilterten Datei, `Kontakte` und `Kontakte (katja)` mit den Adressbuchdateien. Prüfen: Importmeldung nennt importierte und übersprungene Einträge.
-- [ ] 6.5 Zahlen auf der Zielseite gegen die Quelle prüfen (Kalender und Adressbücher). Prüfen: Differenz je Kollektion ist erklärt.
-- [ ] 6.6 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im mailbox.org-Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
-- [ ] 6.7 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene und übersprungene Mengen, aufgetretene Besonderheiten). Prüfen: Abschnitt vorhanden und mit den Zahlen aus `migration-report.json` konsistent.
-- [ ] 6.8 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
+- [ ] 6.1 Export-Modus im Werkzeug bauen: `--export <verzeichnis>` schreibt je gewählter Kollektion eine Datei (`<kollektion>.ics` beziehungsweise `<kollektion>.vcf`), erzeugt mit `ical.js`, liest die Datei vor dem Ablegen zur Kontrolle wieder ein und bricht bei Abweichung ab. Prüfen: Tests decken Kalender, Adressbuch, Rundlauf (schreiben, einlesen, gleiche Objektzahl) und den Abbruch bei fehlerhafter Datei ab.
+- [ ] 6.2 Zeitfilter `--since <datum>` im Export: Termine ab dem Stichtag, wiederkehrende Termine mit möglichem Vorkommen ab dem Stichtag. Prüfen: Tests decken Termin davor, Termin danach, wiederkehrenden Termin aus der Vergangenheit mit und ohne Ende ab.
+- [ ] 6.3 Export für die vier gewählten Kollektionen ausführen: `Personal (katja)` mit `--since 2025-01-01`, dazu `Kontakte` und `Kontakte (katja)` ohne Filter. Prüfen: Werkzeug meldet je Datei gelesene, behaltene und geschriebene Objekte, Rundlaufprüfung bestanden.
+- [ ] 6.4 Ziel aufräumen: den teilbefüllten Kalender `Personal (katja)` im mailbox.org löschen und leer neu anlegen. Prüfen: Kalender hat 0 Termine.
+- [ ] 6.5 Import über die Oberfläche: `Personal (katja)` mit der gefilterten Kalenderdatei, `Kontakte` und `Kontakte (katja)` mit den Adressbuchdateien. Prüfen: nach dem Import zeigt der Kalender Termine, und die Zahl entspricht der Datei.
+- [ ] 6.6 Zahlen auf der Zielseite gegen die Quelle prüfen (Kalender und Adressbücher). Prüfen: Differenz je Kollektion ist erklärt.
+- [ ] 6.7 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im mailbox.org-Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
+- [ ] 6.8 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene und übersprungene Mengen, aufgetretene Besonderheiten). Prüfen: Abschnitt vorhanden und mit den gemeldeten Zahlen konsistent.
+- [ ] 6.9 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
 
 ## 7. Vorprüfung vor dem Commit
 

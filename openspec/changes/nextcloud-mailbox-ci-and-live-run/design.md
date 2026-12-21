@@ -72,6 +72,14 @@ bleibt trotzdem bestehen, weil sie für spätere Läufe und andere Ziele gebrauc
 vor dem Import auf Termine ab dem 2025-01-01 gefiltert; wiederkehrende Termine bleiben, wenn ihr Vorkommen
 2025 oder später liegen kann.
 
+**9. Exportdatei nur mit einer Bibliothek erzeugen.**
+Entschieden am 2026-12-21 nach einem Fehlversuch: eine von Hand zusammengesetzte und gefilterte
+Kalenderdatei wurde von mailbox.org ohne Meldung übernommen, der Zielkalender blieb leer. Die
+selbstgebaute Datei war fehlerhaft: ein `END:VCALENDAR` zu viel und 26 Zeilen über der Faltgrenze.
+Deshalb erzeugt das Werkzeug die Datei mit `ical.js` (bereits Abhängigkeit), prüft sie vor dem
+Ablegen durch erneutes Einlesen und bricht bei Abweichung ab. Ein Import, der still nichts tut,
+darf nicht als Erfolg gelten.
+
 ## Risks / Trade-offs
 
 - [Der Live-Lauf schreibt in das echte Konto und lässt sich nicht rückgängig machen] → Trockenlauf
