@@ -190,15 +190,23 @@ const printReport = (report: MigrationReport): void => {
       collection.skippedBySince > 0
         ? `, ${collection.skippedBySince} wegen --since ausgelassen`
         : "";
+    const reminderSuffix =
+      collection.remindersCompleted > 0
+        ? `, ${collection.remindersCompleted} textlose Erinnerungen ${report.dryRun ? "würden ergänzt" : "ergänzt"}`
+        : "";
     console.log(
-      `  ${label}: ${collection.fetched} geladen${sinceSuffix}, ${collection.created} erstellt, ${collection.skippedExisting} vorhanden, ${collection.failed} Fehler`,
+      `  ${label}: ${collection.fetched} geladen${sinceSuffix}, ${collection.created} erstellt, ${collection.skippedExisting} vorhanden, ${collection.failed} Fehler${reminderSuffix}`,
     );
     for (const message of collection.errors) {
       console.log(`    ! ${message}`);
     }
   }
+  const reminderTotal =
+    report.totals.remindersCompleted > 0
+      ? `, ${report.totals.remindersCompleted} textlose Erinnerungen ${report.dryRun ? "würden ergänzt" : "ergänzt"}`
+      : "";
   console.log(
-    `  Gesamt: ${report.totals.fetched} geladen, ${report.totals.skippedBySince} wegen --since ausgelassen, ${report.totals.created} erstellt, ${report.totals.skippedExisting} vorhanden, ${report.totals.failed} Fehler`,
+    `  Gesamt: ${report.totals.fetched} geladen, ${report.totals.skippedBySince} wegen --since ausgelassen, ${report.totals.created} erstellt, ${report.totals.skippedExisting} vorhanden, ${report.totals.failed} Fehler${reminderTotal}`,
   );
   if (report.since) {
     console.log(

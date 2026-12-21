@@ -91,6 +91,38 @@ const endedRecurring: DavObject = {
   sourceUrl: "https://cloud.example.com/…/ended.ics",
 };
 
+/** Event whose only reminder has no text — mailbox.org rejects it with 400. */
+const silentReminderEvent: DavObject = {
+  uid: "silent@nc",
+  data: calendarData([
+    "UID:silent@nc",
+    "DTSTART:20251120T100000Z",
+    "DTEND:20251120T110000Z",
+    "SUMMARY:Steuer",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT15M",
+    "END:VALARM",
+  ]),
+  sourceUrl: "https://cloud.example.com/…/silent.ics",
+};
+
+/** Event whose reminder already carries the text it needs. */
+const spokenReminderEvent: DavObject = {
+  uid: "spoken@nc",
+  data: calendarData([
+    "UID:spoken@nc",
+    "DTSTART:20251120T120000Z",
+    "SUMMARY:Steuer",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:Unterlagen mitnehmen",
+    "TRIGGER:-PT15M",
+    "END:VALARM",
+  ]),
+  sourceUrl: "https://cloud.example.com/…/spoken.ics",
+};
+
 interface RunnerFixture {
   source: NextcloudSourceClient;
   target: MailboxTargetClient;
@@ -922,5 +954,113 @@ describe("runMigration", () => {
 
     expect(targetMocks.putCalendarObject).toHaveBeenCalledTimes(2);
     expect(report.totals.skippedBySince).toBe(0);
+  });
+
+  it("completes a textless reminder before writing and counts it", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([ncAddressbook]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([silentReminderEvent]);
+    sourceMocks.fetchContacts.mockResolvedValue([contact]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([mbAddressbook]);
+    targetMocks.putCalendarObject.mockResolvedValue("created");
+    targetMocks.putContactObject.mockResolvedValue("created");
+
+    const report = await runMigration({ source, target, dryRun: false });
+
+    const written = targetMocks.putCalendarObject.mock.calls[0]?.[1] as DavObject;
+    expect(written.data).toContain("DESCRIPTION:Steuer");
+
+    const calendar = report.collections.find((c) => c.kind === "calendar");
+    const book = report.collections.find((c) => c.kind === "addressbook");
+    expect(calendar?.remindersCompleted).toBe(1);
+    expect(book?.remindersCompleted).toBe(0);
+    expect(report.totals.remindersCompleted).toBe(1);
+
+    // The balance stays intact: the repair is not a new bucket.
+    const totals = report.totals;
+    expect(totals.fetched).toBe(
+      totals.created + totals.skippedExisting + totals.skippedBySince + totals.failed,
+    );
+  });
+
+  it("passes an object that already has reminder text through unchanged", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([spokenReminderEvent]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+    targetMocks.putCalendarObject.mockResolvedValue("created");
+
+    const report = await runMigration({ source, target, dryRun: false });
+
+    const written = targetMocks.putCalendarObject.mock.calls[0]?.[1] as DavObject;
+    expect(written.data).toBe(spokenReminderEvent.data);
+    expect(report.totals.remindersCompleted).toBe(0);
+  });
+
+  it("counts the reminders a dry run would complete without writing", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    const messages: string[] = [];
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([silentReminderEvent]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: true,
+      log: (message) => messages.push(message),
+    });
+
+    expect(targetMocks.putCalendarObject).not.toHaveBeenCalled();
+    expect(report.totals.remindersCompleted).toBe(1);
+    expect(messages).toContain("  1 textlose Erinnerungen würden ergänzt");
+  });
+
+  it("does not count reminders of events dropped by --since", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    const oldSilent: DavObject = {
+      ...silentReminderEvent,
+      uid: "alt@nc",
+      data: calendarData([
+        "UID:alt@nc",
+        "DTSTART:20190110T100000Z",
+        "SUMMARY:Alt",
+        "BEGIN:VALARM",
+        "ACTION:DISPLAY",
+        "TRIGGER:-PT15M",
+        "END:VALARM",
+      ]),
+    };
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([oldSilent, silentReminderEvent]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+    targetMocks.putCalendarObject.mockResolvedValue("created");
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: false,
+      since: parseSinceDate("2025-01-01"),
+    });
+
+    const calendar = report.collections.find((c) => c.kind === "calendar");
+    expect(calendar?.skippedBySince).toBe(1);
+    expect(calendar?.remindersCompleted).toBe(1);
+    expect(report.totals.remindersCompleted).toBe(1);
+    expect(targetMocks.putCalendarObject).toHaveBeenCalledOnce();
+    expect(report.totals.fetched).toBe(
+      report.totals.created +
+        report.totals.skippedExisting +
+        report.totals.skippedBySince +
+        report.totals.failed,
+    );
   });
 });

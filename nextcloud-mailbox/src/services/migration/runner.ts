@@ -3,6 +3,7 @@ import { formatSinceDate } from "../export/since.js";
 import { MigrationConfigError } from "./env.js";
 import type { MailboxTargetClient } from "./mailboxTarget.js";
 import type { NextcloudSourceClient } from "./nextcloudSource.js";
+import { completeReminderDescriptions } from "./reminderFix.js";
 import { filterCalendarObjectsBySince } from "./sinceFilter.js";
 import type {
   CollectionCreation,
@@ -175,6 +176,7 @@ const emptyCollectionReport = (
   created: 0,
   skippedExisting: 0,
   skippedBySince: 0,
+  remindersCompleted: 0,
   failed: 0,
   errors: [],
 });
@@ -249,6 +251,18 @@ const migrateCollection = async (args: {
       continue;
     }
 
+    // mailbox.org rejects a display reminder without text (HTTP 400). The
+    // repair happens before the write; a dry run parses the same way and only
+    // counts, so the number is known before the first live write.
+    let prepared = object;
+    if (sourceCollection.kind === "calendar") {
+      const repaired = completeReminderDescriptions(object.data);
+      if (repaired.completed > 0) {
+        report.remindersCompleted += repaired.completed;
+        prepared = { ...object, data: repaired.data };
+      }
+    }
+
     if (dryRun) {
       continue;
     }
@@ -256,8 +270,8 @@ const migrateCollection = async (args: {
     try {
       const outcome =
         sourceCollection.kind === "calendar"
-          ? await target.putCalendarObject(targetCollection, object)
-          : await target.putContactObject(targetCollection, object);
+          ? await target.putCalendarObject(targetCollection, prepared)
+          : await target.putContactObject(targetCollection, prepared);
       countOutcome(report, outcome, `${object.uid} (${object.sourceUrl})`);
     } catch (error) {
       report.failed += 1;
@@ -265,6 +279,14 @@ const migrateCollection = async (args: {
         error instanceof Error ? `${object.uid}: ${error.message}` : `${object.uid}: unknown error`,
       );
     }
+  }
+
+  if (report.remindersCompleted > 0) {
+    log(
+      dryRun
+        ? `  ${report.remindersCompleted} textlose Erinnerungen würden ergänzt`
+        : `  ${report.remindersCompleted} textlose Erinnerungen ergänzt`,
+    );
   }
 
   return report;
@@ -472,9 +494,17 @@ export const runMigration = async (options: RunMigrationOptions): Promise<Migrat
       created: acc.created + report.created,
       skippedExisting: acc.skippedExisting + report.skippedExisting,
       skippedBySince: acc.skippedBySince + report.skippedBySince,
+      remindersCompleted: acc.remindersCompleted + report.remindersCompleted,
       failed: acc.failed + report.failed,
     }),
-    { fetched: 0, created: 0, skippedExisting: 0, skippedBySince: 0, failed: 0 },
+    {
+      fetched: 0,
+      created: 0,
+      skippedExisting: 0,
+      skippedBySince: 0,
+      remindersCompleted: 0,
+      failed: 0,
+    },
   );
 
   return {
