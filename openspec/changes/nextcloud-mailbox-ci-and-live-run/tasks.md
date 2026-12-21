@@ -2,14 +2,14 @@
 
 ## 1. Testaufruf und Prüfskripte
 
-- [ ] 1.1 Vitest-Konfiguration in `nextcloud-mailbox/` anlegen (Einschluss `tests/**`, Node-Umgebung, Mocks zurücksetzen wie bisher) und die Konfiguration im Hauptordner entfernen. Prüfen: `npm test` in `nextcloud-mailbox` findet die Testdateien.
-- [ ] 1.2 Im Hauptordner die Skripte `test` (Weiterleitung an den Workspace) und `check` (Biome über den Quelltext) ergänzen. Prüfen: `npm test` und `npm run check` laufen im Hauptordner mit Exit-Code 0.
-- [ ] 1.3 README im Hauptordner und im Paket auf die tatsächlich funktionierenden Kommandos umstellen. Prüfen: beide genannten Kommandos laufen wie beschrieben.
-- [ ] 1.4 Testsuite im Paketverzeichnis ausführen. Prüfen: 44 Tests grün, Ausgabe nennt die Gesamtzahl.
+- [x] 1.1 Vitest-Konfiguration in `nextcloud-mailbox/` anlegen (Einschluss `tests/**`, Node-Umgebung, Mocks zurücksetzen wie bisher) und die Konfiguration im Hauptordner entfernen. Prüfen: `npm test` in `nextcloud-mailbox` findet die Testdateien.
+- [x] 1.2 Im Hauptordner die Skripte `test` (Weiterleitung an den Workspace) und `check` (Biome über den Quelltext) ergänzen. Prüfen: `npm test` und `npm run check` laufen im Hauptordner mit Exit-Code 0.
+- [x] 1.3 README im Hauptordner und im Paket auf die tatsächlich funktionierenden Kommandos umstellen. Prüfen: beide genannten Kommandos laufen wie beschrieben.
+- [x] 1.4 Testsuite im Paketverzeichnis ausführen. Prüfen: 44 Tests grün, Ausgabe nennt die Gesamtzahl.
 
 ## 2. Pipeline
 
-- [ ] 2.1 CI-Workflow auf `npm ci`, Testlauf, `tsc --noEmit` und `biome ci` umstellen. Prüfen: `act`-Ersatz entfällt, deshalb lokale Gegenprobe mit denselben Kommandos in einem leeren `node_modules`-Zustand (`npm ci` erneut) mit Exit-Code 0.
+- [x] 2.1 CI-Workflow auf `npm ci`, Testlauf, `tsc --noEmit` und `biome ci` umstellen. Prüfen: `act`-Ersatz entfällt, deshalb lokale Gegenprobe mit denselben Kommandos in einem leeren `node_modules`-Zustand (`npm ci` erneut) mit Exit-Code 0.
 - [ ] 2.2 Branch pushen und den Pipeline-Lauf auf Node 20 und 22 beobachten. Prüfen: `gh run list` zeigt für beide Versionen Erfolg.
 
 ## 3. Live-Lauf vorbereiten
