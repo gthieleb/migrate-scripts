@@ -71,9 +71,14 @@ export const nextcloudSourceClient = (options: NextcloudSourceOptions): Nextclou
   const caldav = options.caldav ?? null;
   const carddav = options.carddav ?? null;
 
-  const ensureCaldav = (): SourceDavClient => {
-    if (caldav) return caldav;
-    return createDAVClient({
+  // createDAVClient resolves a Promise<DAVClient>, so creation is awaited. The pending
+  // promise is memoized to keep one client per kind for the lifetime of this instance.
+  let caldavClient: Promise<SourceDavClient> | null = null;
+  let carddavClient: Promise<SourceDavClient> | null = null;
+
+  const ensureCaldav = (): Promise<SourceDavClient> => {
+    if (caldav) return Promise.resolve(caldav);
+    caldavClient ??= createDAVClient({
       serverUrl: davBaseUrl,
       credentials: {
         username: options.user,
@@ -81,12 +86,13 @@ export const nextcloudSourceClient = (options: NextcloudSourceOptions): Nextclou
       },
       authMethod: "Basic",
       defaultAccountType: "caldav",
-    }) as unknown as SourceDavClient;
+    }).then((client) => client as unknown as SourceDavClient);
+    return caldavClient;
   };
 
-  const ensureCarddav = (): SourceDavClient => {
-    if (carddav) return carddav;
-    return createDAVClient({
+  const ensureCarddav = (): Promise<SourceDavClient> => {
+    if (carddav) return Promise.resolve(carddav);
+    carddavClient ??= createDAVClient({
       serverUrl: davBaseUrl,
       credentials: {
         username: options.user,
@@ -94,7 +100,8 @@ export const nextcloudSourceClient = (options: NextcloudSourceOptions): Nextclou
       },
       authMethod: "Basic",
       defaultAccountType: "carddav",
-    }) as unknown as SourceDavClient;
+    }).then((client) => client as unknown as SourceDavClient);
+    return carddavClient;
   };
 
   const toCollection =
@@ -112,19 +119,19 @@ export const nextcloudSourceClient = (options: NextcloudSourceOptions): Nextclou
     davBaseUrl,
 
     async listCalendars(): Promise<DavCollection[]> {
-      const client = ensureCaldav();
+      const client = await ensureCaldav();
       const calendars = await client.fetchCalendars();
       return calendars.map(toCollection("calendar"));
     },
 
     async listAddressBooks(): Promise<DavCollection[]> {
-      const client = ensureCarddav();
+      const client = await ensureCarddav();
       const books = await client.fetchAddressBooks();
       return books.map(toCollection("addressbook"));
     },
 
     async fetchCalendarEvents(collection: DavCollection): Promise<DavObject[]> {
-      const client = ensureCaldav();
+      const client = await ensureCaldav();
       const objects = await client.fetchCalendarObjects({
         calendar: { url: collection.url } as DAVCalendar,
       });
@@ -138,7 +145,7 @@ export const nextcloudSourceClient = (options: NextcloudSourceOptions): Nextclou
     },
 
     async fetchContacts(collection: DavCollection): Promise<DavObject[]> {
-      const client = ensureCarddav();
+      const client = await ensureCarddav();
       const objects = await client.fetchVCards({
         addressBook: { url: collection.url },
       });

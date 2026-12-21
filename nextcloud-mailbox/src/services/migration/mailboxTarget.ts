@@ -74,9 +74,14 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
   const caldav = options.caldav ?? null;
   const carddav = options.carddav ?? null;
 
-  const ensureCaldav = (): TargetDavClient => {
-    if (caldav) return caldav;
-    return createDAVClient({
+  // createDAVClient resolves a Promise<DAVClient>, so creation is awaited. The pending
+  // promise is memoized to keep one client per kind for the lifetime of this instance.
+  let caldavClient: Promise<TargetDavClient> | null = null;
+  let carddavClient: Promise<TargetDavClient> | null = null;
+
+  const ensureCaldav = (): Promise<TargetDavClient> => {
+    if (caldav) return Promise.resolve(caldav);
+    caldavClient ??= createDAVClient({
       serverUrl: "https://dav.mailbox.org/caldav/",
       credentials: {
         username: process.env.MAILBOX_EMAIL ?? "",
@@ -84,12 +89,13 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
       },
       authMethod: "Basic",
       defaultAccountType: "caldav",
-    }) as unknown as TargetDavClient;
+    }).then((client) => client as unknown as TargetDavClient);
+    return caldavClient;
   };
 
-  const ensureCarddav = (): TargetDavClient => {
-    if (carddav) return carddav;
-    return createDAVClient({
+  const ensureCarddav = (): Promise<TargetDavClient> => {
+    if (carddav) return Promise.resolve(carddav);
+    carddavClient ??= createDAVClient({
       serverUrl: "https://dav.mailbox.org/carddav/",
       credentials: {
         username: process.env.MAILBOX_EMAIL ?? "",
@@ -97,12 +103,13 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
       },
       authMethod: "Basic",
       defaultAccountType: "carddav",
-    }) as unknown as TargetDavClient;
+    }).then((client) => client as unknown as TargetDavClient);
+    return carddavClient;
   };
 
   return {
     async listCalendars(): Promise<DavCollection[]> {
-      const client = ensureCaldav();
+      const client = await ensureCaldav();
       const calendars = await client.fetchCalendars();
       return calendars
         .map((cal: DAVCalendar) => ({
@@ -114,7 +121,7 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
     },
 
     async listAddressBooks(): Promise<DavCollection[]> {
-      const client = ensureCarddav();
+      const client = await ensureCarddav();
       const books = await client.fetchAddressBooks();
       return books.map((book) => ({
         kind: "addressbook" as const,
@@ -124,7 +131,7 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
     },
 
     async putCalendarObject(collection: DavCollection, object: DavObject): Promise<PutOutcome> {
-      const client = ensureCaldav();
+      const client = await ensureCaldav();
       const response = await client.createCalendarObject({
         calendar: { url: collection.url },
         filename: collectionFilename(object.uid, "ics"),
@@ -138,7 +145,7 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
     },
 
     async putContactObject(collection: DavCollection, object: DavObject): Promise<PutOutcome> {
-      const client = ensureCarddav();
+      const client = await ensureCarddav();
       const response = await client.createVCard({
         addressBook: { url: collection.url },
         filename: collectionFilename(object.uid, "vcf"),
