@@ -25,7 +25,9 @@ Auswahl, Zuordnungen und Berichtspfad stehen in [`nextcloud-mailbox/migrate.conf
 ./nextcloud-mailbox/migrate.py --write    # überträgt die Objekte
 ```
 
-Das Skript wechselt selbst in sein Verzeichnis, reicht zusätzliche Argumente wie `--skip`, `--map`, `--create-missing`, `--calendars`, `--addressbooks` oder `--delay` weiter und übernimmt den Exit-Code des Werkzeugs. Details: [README des Pakets](./nextcloud-mailbox/README.md).
+Das Skript wechselt selbst in sein Verzeichnis, reicht zusätzliche Argumente wie `--skip`, `--map`, `--create-missing`, `--calendars`, `--addressbooks`, `--since` oder `--delay` weiter und übernimmt den Exit-Code des Werkzeugs. Details: [README des Pakets](./nextcloud-mailbox/README.md).
+
+`--since <YYYY-MM-DD>` filtert in beiden Modi gleich: `./nextcloud-mailbox/migrate.py --since 2025-01-01` überträgt nur Termine ab dem Stichtag (Adressbücher vollständig, im Trockenlauf nur gezählt), `--export export-2025 --since 2025-01-01` schreibt nur diese Termine in die Dateien. Ausgelassene Termine stehen je Kalender als `skippedBySince` im Bericht.
 
 Fehlt eine in `--map` genannte Zielkollektion, bricht das Werkzeug ab. Mit `--create-missing` legt es sie stattdessen an: einen Kalender per `MKCALENDAR`, ein Adressbuch per `MKCOL` mit Adresstyp. Im Trockenlauf wird das Anlegen nur angekündigt (`würde anlegen: Kalender "Personal"`), geschrieben wird nichts.
 
@@ -40,7 +42,7 @@ Statt jedes Objekt einzeln zu übertragen, kann das Werkzeug die Quellkollektion
 ./nextcloud-mailbox/migrate.py --export export-2025 --since 2025-10-01
 ```
 
-`--export <verzeichnis>` schreibt je Kalender eine `.ics` und je Adressbuch eine `.vcf`, benannt nach der Kollektion. `--since <YYYY-MM-DD>` behält nur Termine, die an diesem Tag oder danach beginnen, an diesem Tag oder danach wiederkehren oder als Einzelvorkommen dort liegen. `--export` und `--write` schließen sich aus. Jede Datei wird vor dem Ablegen wieder eingelesen und auf die erwartete Objektzahl geprüft. Details: [README des Pakets](./nextcloud-mailbox/README.md).
+`--export <verzeichnis>` schreibt je Kalender eine `.ics` und je Adressbuch eine `.vcf`, benannt nach der Kollektion. `--since <YYYY-MM-DD>` behält nur Termine, die an diesem Tag oder danach beginnen, an diesem Tag oder danach wiederkehren oder als Einzelvorkommen dort liegen; dieselbe Regel gilt beim Übertragen ohne `--export`. `--export` und `--write` schließen sich aus. Jede Datei wird vor dem Ablegen wieder eingelesen und auf die erwartete Objektzahl geprüft. Details: [README des Pakets](./nextcloud-mailbox/README.md).
 
 ## Prüfungen
 

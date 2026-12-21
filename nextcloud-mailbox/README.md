@@ -60,10 +60,17 @@ Gestartet wird über das Skript, das selbst in sein Verzeichnis wechselt:
 ./migrate.py --create-missing --map "Personal (katja)=Personal"
 ./migrate.py --write --create-missing
 
+# Nur Termine ab dem Stichtag übertragen (Adressbücher bleiben vollständig)
+# Gilt im Trockenlauf wie beim Schreiben; derselbe Filter wie beim Export
+./migrate.py --since 2025-01-01
+./migrate.py --write --since 2025-01-01
+
 # Pause zwischen Schreibzugriffen ändern: 250 ms, oder ganz aus
 ./migrate.py --write --delay 250
 ./migrate.py --write --delay 0
 ```
+
+`--since <YYYY-MM-DD>` wirkt in beiden Richtungen gleich: beim Export und beim Übertragen. Ausgelassene Termine erscheinen je Kalender im Bericht als `skippedBySince` und in der Textausgabe als „wegen --since ausgelassen“; die Zahl der geladenen Objekte bleibt die Summe aus erstellt, vorhanden, ausgelassen und Fehlern. Adressbücher werden nie gefiltert.
 
 ### Export als Datei (Import bei mailbox.org)
 
@@ -80,11 +87,11 @@ Für Ziele, die viele Einzelzugriffe begrenzen, schreibt das Werkzeug die Quellk
 ./migrate.py --export export-2025 --calendars "Persönlich,Arbeit" --skip "Contact birthdays"
 ```
 
-Meldungen auf stdout nennen je Kollektion Art, Quelle, Zieldatei sowie gelesene, behaltene und geschriebene Objekte, am Ende folgt eine Summenzeile. `--export` und `--write` schließen sich aus; `--since` gilt nur zusammen mit `--export`. `--map` wirkt nur beim Übertragen und wird beim Export ignoriert (mit Hinweis).
+Meldungen auf stdout nennen je Kollektion Art, Quelle, Zieldatei sowie gelesene, behaltene und geschriebene Objekte, am Ende folgt eine Summenzeile. `--export` und `--write` schließen sich aus; `--since` gilt beim Export und beim Übertragen, dort dieselbe Regel (Abschnitt „Zeitfilter“). `--map` wirkt nur beim Übertragen und wird beim Export ignoriert (mit Hinweis).
 
 Die Dateien entstehen mit `ical.js`: gelesene Objekte werden geparst, die `VEVENT`s übernommen, die Kopfzeilen (`VERSION`, `CALSCALE`, `PRODID`) gesetzt und die benötigten `VTIMEZONE`-Blöcke aus den Quelldaten einmalig aufgenommen. Adressbücher werden als aneinandergereihte `BEGIN:VCARD`…`END:VCARD`-Blöcke mit genau einer Leerzeile dazwischen geschrieben. Jede Datei wird vor dem Ablegen aus einer temporären Datei zurückgelesen; stimmt die Objektzahl nicht oder lässt sie sich nicht parsen, wird nichts abgelegt und der Lauf endet mit Fehler. Dateinamen werden entschärft (Buchstaben, Ziffern, `-`, `_`; Umlaute als `ae`/`oe`/`ue`/`ss`; alles andere als `-`) und Kollisionen mit `-2`, `-3` aufgelöst.
 
-`--since` behält einen Termin, wenn `DTSTART` am Stichtag oder danach liegt, wenn er sich wiederholt (`RRULE`/`RDATE`) ohne `UNTIL` oder mit `UNTIL` am Stichtag oder danach, oder wenn sein `RECURRENCE-ID` am Stichtag oder danach liegt. Verglichen wird die Wanduhrzeit in der Zeitzone des Termins, nicht in UTC; bei ganztägigen Terminen das Datum.
+`--since` behält einen Termin, wenn `DTSTART` am Stichtag oder danach liegt, wenn er sich wiederholt (`RRULE`/`RDATE`) ohne `UNTIL` oder mit `UNTIL` am Stichtag oder danach, oder wenn sein `RECURRENCE-ID` am Stichtag oder danach liegt. Verglichen wird die Wanduhrzeit in der Zeitzone des Termins, nicht in UTC; bei ganztägigen Terminen das Datum. Dieselbe Funktion (`isKeptEvent`) entscheidet auch beim Übertragen; dort wird nach dem Lesen und vor dem ersten Schreibzugriff gefiltert, im Trockenlauf wird nur gezählt. Lässt sich ein Objekt nicht beurteilen (kein gültiges iCalendar, kein `DTSTART`), wird es übertragen statt stillschweigend verworfen.
 
 Zusätzliche Argumente wie `--skip`, `--map`, `--create-missing`, `--calendars`, `--addressbooks`, `--report` und `--delay` werden unverändert an das Werkzeug weitergereicht und haben Vorrang vor der Konfigurationsdatei. Der Exit-Code des Werkzeugs ist der Exit-Code des Skripts.
 
@@ -102,6 +109,7 @@ Zusätzliche Argumente wie `--skip`, `--map`, `--create-missing`, `--calendars`,
 | Ratenbegrenzung | HTTP 429 und 500–599 werden wiederholt: `Retry-After` der Antwort, sonst 1 s, 2 s, 4 s, 8 s; nach 5 Versuchen zählt das Objekt als Fehler, der Lauf geht weiter |
 | Fehlertext | Der Bericht nennt Statuscode und bis zu 200 Zeichen des Antworttexts, damit eine Ablehnung wie HTTP 400 erklärbar wird |
 | Export | `--export <verzeichnis>` schreibt je Kollektion eine Datei (`.ics`/`.vcf`), liest nur die Quelle und braucht keine Zielseite; `--since` filtert Kalendertermine; jede Datei wird vor dem Ablegen zurückgelesen und gezählt |
+| Zeitfilter | `--since <YYYY-MM-DD>` wirkt auch beim Übertragen: Termine vor dem Stichtag werden nach dem Lesen ausgelassen (Adressbücher unberührt), je Kalender als `skippedBySince` berichtet, im Trockenlauf nur gezählt |
 
 ## Entwicklung
 
@@ -123,6 +131,7 @@ src/services/migration/
   nextcloudSource.ts   tsdav-Client (caldav + carddav) für die Quelle
   mailboxTarget.ts     tsdav-Client für dav.mailbox.org, PUT-Logik, Skips
   runner.ts            Orchestrierung, Name-Mapping, Dry-Run, Report
+  sinceFilter.ts       --since auf geladene Kalenderobjekte anwenden (nutzt export/since.ts)
   types.ts             geteilte Typen (DavCollection, DavObject, Report)
 src/services/export/
   runExport.ts         Export-Modus: Kollektionen lesen, Dateien schreiben, Report
