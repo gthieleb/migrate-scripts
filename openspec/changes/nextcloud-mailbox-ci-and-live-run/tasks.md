@@ -24,10 +24,10 @@
 
 ## 4. Konfigurationsdatei und Startskript
 
-- [ ] 4.1 CLI-Option `--config <pfad>` einbauen: JSON mit `skip`, `map` und `report`; unbekannte Schlüssel führen zum Abbruch mit Nennung des Schlüssels; Befehlszeile hat Vorrang. Prüfen: Tests decken gültige Datei, fehlende Datei, falsches JSON, unbekannten Schlüssel und Vorrang ab.
-- [ ] 4.2 `nextcloud-mailbox/migrate.config.json` mit den vereinbarten Ausschlüssen und Zuordnungen anlegen und im Paket dokumentieren. Prüfen: Trockenlauf über die Datei liefert dieselbe Zuordnung wie der Lauf mit Einzeloptionen.
-- [ ] 4.3 `nextcloud-mailbox/migrate.sh` anlegen: Konfigurationsdatei verwenden, `.env` prüfen und mit klarer Meldung auf `.env.example` verweisen, Argumente durchreichen, Exit-Code übernehmen, ausführbar machen. Prüfen: `./migrate.sh` startet den Trockenlauf, `./migrate.sh` ohne `.env` bricht mit der Meldung ab.
-- [ ] 4.4 Beide READMEs auf den Skriptaufruf umstellen (Trockenlauf, Schreiblauf, Konfigurationsdatei). Prüfen: die beschriebenen Aufrufe stimmen mit dem Skript überein.
+- [x] 4.1 CLI-Option `--config <pfad>` einbauen: JSON mit `skip`, `map` und `report`; unbekannte Schlüssel führen zum Abbruch mit Nennung des Schlüssels; Befehlszeile hat Vorrang. Prüfen: Tests decken gültige Datei, fehlende Datei, falsches JSON, unbekannten Schlüssel und Vorrang ab.
+- [x] 4.2 `nextcloud-mailbox/migrate.config.json` mit den vereinbarten Ausschlüssen und Zuordnungen anlegen und im Paket dokumentieren. Prüfen: Trockenlauf über die Datei liefert dieselbe Zuordnung wie der Lauf mit Einzeloptionen.
+- [x] 4.3 `nextcloud-mailbox/migrate.sh` anlegen: Konfigurationsdatei verwenden, `.env` prüfen und mit klarer Meldung auf `.env.example` verweisen, Argumente durchreichen, Exit-Code übernehmen, ausführbar machen. Prüfen: `./migrate.sh` startet den Trockenlauf, `./migrate.sh` ohne `.env` bricht mit der Meldung ab.
+- [x] 4.4 Beide READMEs auf den Skriptaufruf umstellen (Trockenlauf, Schreiblauf, Konfigurationsdatei). Prüfen: die beschriebenen Aufrufe stimmen mit dem Skript überein.
 
 ## 5. Übertragung durchführen
 
