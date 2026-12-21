@@ -116,6 +116,34 @@ Zusätzliche Argumente wie `--skip`, `--map`, `--create-missing`, `--calendars`,
 | Zeitfilter | `--since <YYYY-MM-DD>` wirkt auch beim Übertragen: Termine vor dem Stichtag werden nach dem Lesen ausgelassen (Adressbücher unberührt), je Kalender als `skippedBySince` berichtet, im Trockenlauf nur gezählt |
 | Erinnerungen | `ACTION:DISPLAY` ohne `DESCRIPTION` bekommt vor dem Schreiben die Terminüberschrift als Text (sonst `Erinnerung`); mailbox.org lehnt solche Erinnerungen sonst mit HTTP 400 ab; Zähler `remindersCompleted` je Kollektion und in der Summe |
 
+### Durchgeführter Lauf am 21. Dezember 2026
+
+Quelle: Nextcloud `nc2.pythonbites.de`, Benutzer `gun`. Ziel: mailbox.org, ein Konto je Person.
+
+| Quelle | Zielkonto | Zielkollektion | gelesen | ausgelassen | übertragen | Fehler |
+|---|---|---|---|---|---|---|
+| `Personal` | Gunnar | `Personal` | 2 | – | 2 | 0 |
+| `Contacts` | Gunnar | `Kontakte` | 327 | – | 327 | 0 |
+| `Personal (katja)` | Katja | `Personal` (neu angelegt) | 4695 | 3831 (vor 2025) | 864 | 0 |
+| `Contacts (katja)` | Katja | `Kontakte` | 784 | – | 784 | 0 |
+
+Ausgelassen wurden die virtuellen Sammlungen `Contact birthdays`, `Accounts` und `Recently contacted`.
+Katjas Termine wurden mit `--since 2025-01-01` übertragen, wie gewünscht. Am Ziel nachgezählt:
+864 Objekte im Kalender `Personal`, 784 im Adressbuch `Kontakte`. Eine Stichprobe zeigt gleiche
+Zusammenfassung und gleiches Ende wie die Quelle.
+
+Zwei Besonderheiten von mailbox.org, die den Lauf zuerst scheitern ließen und jetzt im Werkzeug
+berücksichtigt sind:
+
+1. **Ratenbegrenzung.** Ohne Pause wurden nach rund 2100 Objekten 3325 Schreibzugriffe mit HTTP 429
+   abgelehnt. Mit `--delay 100` und der Wiederholung lief derselbe Bestand ohne Fehler durch.
+2. **Erinnerungen ohne Text.** mailbox.org weist ein Objekt mit `ACTION:DISPLAY` ohne `DESCRIPTION`
+   mit HTTP 400 und „The supplied reminder is invalid" zurück. 353 der 4715 Quelltermine hatten
+   solche Erinnerungen, alle mit Beginn vor 2025. Gegenprobe: ohne Erinnerung HTTP 201, mit Text
+   201, ohne Text 400. Das Werkzeug ergänzt deshalb die Terminüberschrift als Erinnerungstext.
+
+Offen sind noch der Kalender für Nepomuk und das Teilen der Kalender unter den Konten.
+
 ## Entwicklung
 
 Alle Kommandos laufen in diesem Verzeichnis (`nextcloud-mailbox/`):
