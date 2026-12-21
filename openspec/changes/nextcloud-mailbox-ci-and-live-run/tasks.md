@@ -14,8 +14,8 @@
 
 ## 3. Live-Lauf vorbereiten
 
-- [ ] 3.1 Lokale `.env` aus `.env.example` erzeugen und die Werte über den vereinbarten Kanal einsetzen, ohne Werte im Gespräch zu nennen. Prüfen: Datei existiert, ist nicht versioniert (`git status` zeigt sie nicht), Werte stammen aus der Eingabe des Nutzers.
-- [ ] 3.2 Trockenlauf mit Bericht starten (`--report dry-run-report.json`). Prüfen: Lauf endet ohne Fehler, Bericht nennt je Kollektion die Anzahl der Objekte.
+- [x] 3.1 Lokale `.env` aus `.env.example` erzeugen und die Werte über den vereinbarten Kanal einsetzen, ohne Werte im Gespräch zu nennen. Prüfen: Datei existiert, ist nicht versioniert (`git status` zeigt sie nicht), Werte stammen aus der Eingabe des Nutzers.
+- [x] 3.2 Trockenlauf mit Bericht starten (`--report dry-run-report.json`). Prüfen: Lauf endet ohne Fehler, Bericht nennt je Kollektion die Anzahl der Objekte.
 - [ ] 3.3 Zahlen aus dem Trockenlauf gegen die Erwartung des Nutzers abgleichen und die Zielzuordnung je Kalender und Adressbuch prüfen. Prüfen: Nutzer bestätigt die Zuordnung, oder die Auswahl wird per `--calendars`/`--addressbooks` eingeschränkt und der Trockenlauf wiederholt.
 
 ## 4. Übertragung durchführen
