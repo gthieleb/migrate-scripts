@@ -60,6 +60,27 @@ Gestartet wird über das Skript, das selbst in sein Verzeichnis wechselt:
 ./migrate.py --write --delay 0
 ```
 
+### Export als Datei (Import bei mailbox.org)
+
+Für Ziele, die viele Einzelzugriffe begrenzen, schreibt das Werkzeug die Quellkollektionen als Dateien. In diesem Modus wird nur die Quelle gelesen; die Zielseite wird nicht kontaktiert und `MAILBOX_*` ist nicht nötig:
+
+```bash
+# je Kalender eine .ics, je Adressbuch eine .vcf in export-2025/
+./migrate.py --export export-2025
+
+# nur Kalendertermine ab dem Stichtag (Adressbücher bleiben vollständig)
+./migrate.py --export export-2025 --since 2025-10-01
+
+# Auswahl wie beim Übertragen
+./migrate.py --export export-2025 --calendars "Persönlich,Arbeit" --skip "Contact birthdays"
+```
+
+Meldungen auf stdout nennen je Kollektion Art, Quelle, Zieldatei sowie gelesene, behaltene und geschriebene Objekte, am Ende folgt eine Summenzeile. `--export` und `--write` schließen sich aus; `--since` gilt nur zusammen mit `--export`. `--map` wirkt nur beim Übertragen und wird beim Export ignoriert (mit Hinweis).
+
+Die Dateien entstehen mit `ical.js`: gelesene Objekte werden geparst, die `VEVENT`s übernommen, die Kopfzeilen (`VERSION`, `CALSCALE`, `PRODID`) gesetzt und die benötigten `VTIMEZONE`-Blöcke aus den Quelldaten einmalig aufgenommen. Adressbücher werden als aneinandergereihte `BEGIN:VCARD`…`END:VCARD`-Blöcke mit genau einer Leerzeile dazwischen geschrieben. Jede Datei wird vor dem Ablegen aus einer temporären Datei zurückgelesen; stimmt die Objektzahl nicht oder lässt sie sich nicht parsen, wird nichts abgelegt und der Lauf endet mit Fehler. Dateinamen werden entschärft (Buchstaben, Ziffern, `-`, `_`; Umlaute als `ae`/`oe`/`ue`/`ss`; alles andere als `-`) und Kollisionen mit `-2`, `-3` aufgelöst.
+
+`--since` behält einen Termin, wenn `DTSTART` am Stichtag oder danach liegt, wenn er sich wiederholt (`RRULE`/`RDATE`) ohne `UNTIL` oder mit `UNTIL` am Stichtag oder danach, oder wenn sein `RECURRENCE-ID` am Stichtag oder danach liegt. Verglichen wird die Wanduhrzeit in der Zeitzone des Termins, nicht in UTC; bei ganztägigen Terminen das Datum.
+
 Zusätzliche Argumente wie `--skip`, `--map`, `--calendars`, `--addressbooks`, `--report` und `--delay` werden unverändert an das Werkzeug weitergereicht und haben Vorrang vor der Konfigurationsdatei. Der Exit-Code des Werkzeugs ist der Exit-Code des Skripts.
 
 ### Verhalten
@@ -75,6 +96,7 @@ Zusätzliche Argumente wie `--skip`, `--map`, `--calendars`, `--addressbooks`, `
 | Skalierung | Sequenziell, ein PUT pro Objekt; zwischen zwei Schreibzugriffen liegt eine Pause (`--delay`/`delay`, Standard 100 ms, `0` = aus); Lesen wartet nie |
 | Ratenbegrenzung | HTTP 429 und 500–599 werden wiederholt: `Retry-After` der Antwort, sonst 1 s, 2 s, 4 s, 8 s; nach 5 Versuchen zählt das Objekt als Fehler, der Lauf geht weiter |
 | Fehlertext | Der Bericht nennt Statuscode und bis zu 200 Zeichen des Antworttexts, damit eine Ablehnung wie HTTP 400 erklärbar wird |
+| Export | `--export <verzeichnis>` schreibt je Kollektion eine Datei (`.ics`/`.vcf`), liest nur die Quelle und braucht keine Zielseite; `--since` filtert Kalendertermine; jede Datei wird vor dem Ablegen zurückgelesen und gezählt |
 
 ## Entwicklung
 
@@ -97,6 +119,15 @@ src/services/migration/
   mailboxTarget.ts     tsdav-Client für dav.mailbox.org, PUT-Logik, Skips
   runner.ts            Orchestrierung, Name-Mapping, Dry-Run, Report
   types.ts             geteilte Typen (DavCollection, DavObject, Report)
+src/services/export/
+  runExport.ts         Export-Modus: Kollektionen lesen, Dateien schreiben, Report
+  calendarFile.ts      .ics mit ical.js bauen und zurücklesen/prüfen
+  vcardFile.ts         .vcf aus vCard-Blöcken bauen und prüfen
+  since.ts             --since parsen und Termine filtern (ICAL.Time)
+  fileName.ts          sichere Dateinamen und Kollisionsauflösung
+  fileWrite.ts         temporär schreiben, zurücklesen, prüfen, umbenennen
+  errors.ts            ExportError mit deutscher Meldung
+  types.ts             Report-Typen des Exports
 src/cli/
   migrate.ts           CLI-Entry (Aufruf über ./migrate.py)
   connectionCheck.ts   Verbindungsprüfungen mit typisierten Hinweisen
