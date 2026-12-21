@@ -118,6 +118,38 @@ describe("parseRunConfig", () => {
   it("rejects an empty report", () => {
     expect(() => parseRunConfig({ report: "  " }, "config.json")).toThrow(/darf nicht leer sein/);
   });
+
+  it("accepts a delay in milliseconds", () => {
+    expect(parseRunConfig({ delay: 250 }, "config.json")).toEqual({ delay: 250 });
+    expect(parseRunConfig({ delay: 0 }, "config.json")).toEqual({ delay: 0 });
+  });
+
+  it("accepts delay next to the other keys", () => {
+    const config = parseRunConfig(
+      { skip: ["A"], report: "bericht.json", delay: 150 },
+      "config.json",
+    );
+    expect(config).toEqual({ skip: ["A"], report: "bericht.json", delay: 150 });
+  });
+
+  it("rejects a delay of the wrong type", () => {
+    expect(() => parseRunConfig({ delay: "250" }, "config.json")).toThrow(MigrationConfigError);
+    expect(() => parseRunConfig({ delay: "250" }, "config.json")).toThrow(
+      /Schlüssel "delay".*ganze Zahl in Millisekunden/,
+    );
+    expect(() => parseRunConfig({ delay: null }, "config.json")).toThrow(/ganze Zahl/);
+  });
+
+  it("rejects a negative or fractional delay", () => {
+    expect(() => parseRunConfig({ delay: -1 }, "config.json")).toThrow(/0 oder größer/);
+    expect(() => parseRunConfig({ delay: 1.5 }, "config.json")).toThrow(/ganze Zahl/);
+  });
+
+  it("keeps rejecting unknown keys next to a valid delay", () => {
+    expect(() => parseRunConfig({ delay: 100, pause: 100 }, "config.json")).toThrow(
+      /Unbekannter Schlüssel "pause"/,
+    );
+  });
 });
 
 describe("resolveRunOptions", () => {
@@ -153,6 +185,14 @@ describe("resolveRunOptions", () => {
 
   it("returns an empty object when both sides are empty", () => {
     expect(resolveRunOptions({}, {})).toEqual({});
+  });
+
+  it("takes the delay from the file when the CLI is silent", () => {
+    expect(resolveRunOptions({}, { delay: 250 })).toEqual({ delay: 250 });
+  });
+
+  it("lets the CLI delay win, even a zero", () => {
+    expect(resolveRunOptions({ delay: 0 }, { delay: 250 })).toEqual({ delay: 0 });
   });
 });
 

@@ -11,6 +11,7 @@ describe("parseArgs", () => {
     expect(args.skip).toBeUndefined();
     expect(args.mapping).toBeUndefined();
     expect(args.report).toBeUndefined();
+    expect(args.delay).toBeUndefined();
   });
 
   it("parses a single --skip value", () => {
@@ -121,6 +122,29 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["--config"])).toThrow(/Fehlender Wert für --config/);
   });
 
+  it("parses --delay in milliseconds", () => {
+    const args = parseArgs(["--delay", "250"]);
+    expect(args.delay).toBe(250);
+  });
+
+  it("accepts --delay 0 to switch the pause off", () => {
+    expect(parseArgs(["--delay", "0"]).delay).toBe(0);
+    expect(parseArgs(["--delay", " 25 "]).delay).toBe(25);
+  });
+
+  it("rejects --delay without a value", () => {
+    expect(() => parseArgs(["--delay"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--delay"])).toThrow(/Fehlender Wert für --delay/);
+  });
+
+  it("rejects a --delay value that is not a whole number", () => {
+    expect(() => parseArgs(["--delay", "abc"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--delay", "abc"])).toThrow(/Ungültiger Wert für --delay: "abc"/);
+    expect(() => parseArgs(["--delay", "-5"])).toThrow(/Ungültiger Wert/);
+    expect(() => parseArgs(["--delay", "1.5"])).toThrow(/Ungültiger Wert/);
+    expect(() => parseArgs(["--delay", "1e3"])).toThrow(/Ungültiger Wert/);
+  });
+
   it("keeps --config next to the CLI overrides", () => {
     const args = parseArgs([
       "--config",
@@ -131,10 +155,13 @@ describe("parseArgs", () => {
       "Contacts=Kontakte",
       "--report",
       "cli.json",
+      "--delay",
+      "50",
     ]);
     expect(args.config).toBe("run.json");
     expect(args.skip).toEqual(["Aufgaben"]);
     expect(args.mapping).toEqual([{ source: "Contacts", target: "Kontakte" }]);
     expect(args.report).toBe("cli.json");
+    expect(args.delay).toBe(50);
   });
 });

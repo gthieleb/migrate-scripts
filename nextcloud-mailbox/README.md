@@ -38,6 +38,7 @@ Die Einstellungen des Laufs stehen in [`migrate.config.json`](./migrate.config.j
 | `skip` | Quellkollektionen, die nicht übertragen werden |
 | `map` | feste Zuordnung Quelle → Ziel (je Eintrag `source` und `target`) |
 | `report` | Pfad des Berichts beim Schreiben (`migration-report.json`) |
+| `delay` | Pause zwischen zwei Schreibzugriffen in Millisekunden (Standard 100, `0` schaltet sie ab); Lesen wartet nie |
 
 Gestartet wird über das Skript, das selbst in sein Verzeichnis wechselt:
 
@@ -53,9 +54,13 @@ Gestartet wird über das Skript, das selbst in sein Verzeichnis wechselt:
 # Einzelne Angaben übersteuern die Konfigurationsdatei
 ./migrate.py --write --calendars "Persönlich,Arbeit" --addressbooks Kontakte
 ./migrate.py --skip "Contact birthdays" --map "Contacts=Kontakte"
+
+# Pause zwischen Schreibzugriffen ändern: 250 ms, oder ganz aus
+./migrate.py --write --delay 250
+./migrate.py --write --delay 0
 ```
 
-Zusätzliche Argumente wie `--skip`, `--map`, `--calendars`, `--addressbooks` und `--report` werden unverändert an das Werkzeug weitergereicht und haben Vorrang vor der Konfigurationsdatei. Der Exit-Code des Werkzeugs ist der Exit-Code des Skripts.
+Zusätzliche Argumente wie `--skip`, `--map`, `--calendars`, `--addressbooks`, `--report` und `--delay` werden unverändert an das Werkzeug weitergereicht und haben Vorrang vor der Konfigurationsdatei. Der Exit-Code des Werkzeugs ist der Exit-Code des Skripts.
 
 ### Verhalten
 
@@ -67,7 +72,9 @@ Zusätzliche Argumente wie `--skip`, `--map`, `--calendars`, `--addressbooks` un
 | Zielfindung | Mapping per Kalender-/Adressbuch-Name (case-insensitive); ohne Match Fallback auf die erste Ziel-Kollektion |
 | Sonderkollektionen | `schedule-inbox/outbox`, „Geburtstage“ (virtuell), „Aufgaben“ werden auf mailbox.org-Seite übersprungen; OX-403 auf virtuelle Kollektionen zählt als „vorhanden“, nicht als Fehler |
 | Dateinamen | `<uid>.ics`/`<uid>.vcf` mit sanitierten Zeichen (UID bleibt im Objekt erhalten) |
-| Skalierung | Sequenziell, ein PUT pro Objekt; Nextcloud-seitig werden alle Objekte per Multiget geladen |
+| Skalierung | Sequenziell, ein PUT pro Objekt; zwischen zwei Schreibzugriffen liegt eine Pause (`--delay`/`delay`, Standard 100 ms, `0` = aus); Lesen wartet nie |
+| Ratenbegrenzung | HTTP 429 und 500–599 werden wiederholt: `Retry-After` der Antwort, sonst 1 s, 2 s, 4 s, 8 s; nach 5 Versuchen zählt das Objekt als Fehler, der Lauf geht weiter |
+| Fehlertext | Der Bericht nennt Statuscode und bis zu 200 Zeichen des Antworttexts, damit eine Ablehnung wie HTTP 400 erklärbar wird |
 
 ## Entwicklung
 
