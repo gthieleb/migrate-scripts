@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
-      - run: npm install
-      - run: npm test -w nextcloud-mailbox
+      - run: npm ci
+      - run: npm test
       - run: npx tsc --noEmit
+      - run: npx biome ci
