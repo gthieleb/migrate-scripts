@@ -195,6 +195,25 @@ Bei einem abgelehnten Schreibzugriff MUST die Fehlermeldung im Bericht den HTTP-
 - **WHEN** die Zielseite ein Objekt mit Status 400 ablehnt
 - **THEN** enthält die Fehlermeldung den Status 400 und einen Auszug des Antworttexts
 
+### Requirement: Erinnerungen ohne Text werden ergänzt
+
+Trägt eine Erinnerung eines Kalenderobjekts `ACTION:DISPLAY`, aber keinen Text (`DESCRIPTION`), MUST das Werkzeug die Terminüberschrift als Text ergänzen, bevor es schreibt. Fehlt auch die Überschrift, MUST ein fester Ersatztext verwendet werden. Erinnerungen mit Text MUST unverändert bleiben. Die Zahl der Ergänzungen MUST je Kollektion im Bericht erscheinen.
+
+#### Scenario: Erinnerung ohne Text
+
+- **WHEN** ein Termin eine Erinnerung ohne `DESCRIPTION` trägt
+- **THEN** wird der Termin mit einer Erinnerung übertragen, die die Terminüberschrift als Text trägt, und im Bericht gezählt
+
+#### Scenario: Erinnerung mit Text
+
+- **WHEN** eine Erinnerung bereits einen Text hat
+- **THEN** bleibt sie unverändert und wird nicht gezählt
+
+#### Scenario: Überschrift fehlt ebenfalls
+
+- **WHEN** weder Erinnerungstext noch Terminüberschrift vorhanden sind
+- **THEN** wird ein fester Ersatztext eingesetzt und die Ergänzung gezählt
+
 ### Requirement: Keine Veränderung der Quelle
 
 Das Werkzeug MUST auf der Quellseite ausschließlich lesend arbeiten.

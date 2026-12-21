@@ -80,6 +80,15 @@ Deshalb erzeugt das Werkzeug die Datei mit `ical.js` (bereits Abhängigkeit), pr
 Ablegen durch erneutes Einlesen und bricht bei Abweichung ab. Ein Import, der still nichts tut,
 darf nicht als Erfolg gelten.
 
+**10. Erinnerungen ohne Text werden repariert, nicht verworfen.**
+Entschieden am 2026-12-21 nach einer Gegenprobe am echten Ziel. mailbox.org weist jeden Termin mit
+einer Erinnerung `ACTION:DISPLAY` ohne `DESCRIPTION` mit Status 400 und „The supplied reminder is
+invalid" zurück. Derselbe Termin ohne Erinnerung wird angenommen (201), mit Text ebenfalls (201).
+Nextcloud erzeugt solche textlosen Erinnerungen, deshalb sind 353 von 4715 Quellobjekten betroffen.
+Verwerfen würde Termine kosten; die Terminüberschrift als Erinnerungstext erhält Termin und
+Erinnerung. Alternative wäre das Streichen der Erinnerung gewesen, dann klingelt der Termin nicht
+mehr. Die Reparatur wird gezählt, damit sie nicht still geschieht.
+
 ## Risks / Trade-offs
 
 - [Der Live-Lauf schreibt in das echte Konto und lässt sich nicht rückgängig machen] → Trockenlauf
