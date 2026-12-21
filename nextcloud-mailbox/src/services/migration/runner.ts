@@ -1,6 +1,9 @@
+import type { SinceDate } from "../export/since.js";
+import { formatSinceDate } from "../export/since.js";
 import { MigrationConfigError } from "./env.js";
 import type { MailboxTargetClient } from "./mailboxTarget.js";
 import type { NextcloudSourceClient } from "./nextcloudSource.js";
+import { filterCalendarObjectsBySince } from "./sinceFilter.js";
 import type {
   CollectionCreation,
   CollectionReport,
@@ -51,6 +54,8 @@ export interface RunMigrationOptions {
   readonly mapping?: ReadonlyArray<CollectionMappingEntry>;
   /** Create a missing target collection instead of aborting. */
   readonly createMissing?: boolean;
+  /** Cut from `--since`: only calendar objects from this day on are transferred. */
+  readonly since?: SinceDate;
   readonly log?: (message: string) => void;
 }
 
@@ -169,6 +174,7 @@ const emptyCollectionReport = (
   fetched: 0,
   created: 0,
   skippedExisting: 0,
+  skippedBySince: 0,
   failed: 0,
   errors: [],
 });
@@ -200,9 +206,10 @@ const migrateCollection = async (args: {
   readonly sourceCollection: DavCollection;
   readonly targetCollection: DavCollection;
   readonly dryRun: boolean;
+  readonly since?: SinceDate;
   readonly log: (message: string) => void;
 }): Promise<CollectionReport> => {
-  const { source, target, sourceCollection, targetCollection, dryRun, log } = args;
+  const { source, target, sourceCollection, targetCollection, dryRun, since, log } = args;
 
   const report: CollectionReport = emptyCollectionReport(
     sourceCollection.kind,
@@ -210,15 +217,30 @@ const migrateCollection = async (args: {
     targetCollection.name,
   );
 
-  const objects: DavObject[] =
+  const loaded: DavObject[] =
     sourceCollection.kind === "calendar"
       ? await source.fetchCalendarEvents(sourceCollection)
       : await source.fetchContacts(sourceCollection);
 
-  report.fetched = objects.length;
+  // `--since` filters after reading and before any write (also in a dry run,
+  // where the dropped objects are counted but nothing is sent). Address books
+  // stay complete; only calendar objects pass through the filter.
+  const filtered =
+    sourceCollection.kind === "calendar" && since
+      ? filterCalendarObjectsBySince({ objects: loaded, since, log })
+      : { kept: loaded, skipped: 0 };
+  const objects = filtered.kept;
+  report.skippedBySince = filtered.skipped;
+
+  report.fetched = loaded.length;
   log(
-    `${sourceCollection.kind} "${sourceCollection.name}" -> "${targetCollection.name}": ${objects.length} Objekte geladen`,
+    `${sourceCollection.kind} "${sourceCollection.name}" -> "${targetCollection.name}": ${loaded.length} Objekte geladen`,
   );
+  if (since && sourceCollection.kind === "calendar") {
+    log(
+      `  Zeitfilter ab ${formatSinceDate(since)}: ${report.skippedBySince} Termine ausgelassen, ${objects.length} werden übertragen`,
+    );
+  }
 
   for (const object of objects) {
     if (object.uid.length === 0) {
@@ -249,7 +271,7 @@ const migrateCollection = async (args: {
 };
 
 export const runMigration = async (options: RunMigrationOptions): Promise<MigrationReport> => {
-  const { source, target, dryRun } = options;
+  const { source, target, dryRun, since } = options;
   const log = options.log ?? (() => undefined);
   const startedAt = new Date().toISOString();
 
@@ -311,6 +333,9 @@ export const runMigration = async (options: RunMigrationOptions): Promise<Migrat
     log(
       `Per --skip ausgelassen: ${skippedCalendars.length} Kalender, ${skippedBooks.length} Adressbücher`,
     );
+  }
+  if (since) {
+    log(`Zeitfilter: Termine ab ${formatSinceDate(since)} (Adressbücher bleiben vollständig)`);
   }
 
   const collections: CollectionReport[] = [];
@@ -406,6 +431,7 @@ export const runMigration = async (options: RunMigrationOptions): Promise<Migrat
         sourceCollection,
         targetCollection,
         dryRun,
+        ...(since ? { since } : {}),
         log,
       }),
     );
@@ -434,6 +460,7 @@ export const runMigration = async (options: RunMigrationOptions): Promise<Migrat
         sourceCollection,
         targetCollection,
         dryRun,
+        ...(since ? { since } : {}),
         log,
       }),
     );
@@ -444,15 +471,17 @@ export const runMigration = async (options: RunMigrationOptions): Promise<Migrat
       fetched: acc.fetched + report.fetched,
       created: acc.created + report.created,
       skippedExisting: acc.skippedExisting + report.skippedExisting,
+      skippedBySince: acc.skippedBySince + report.skippedBySince,
       failed: acc.failed + report.failed,
     }),
-    { fetched: 0, created: 0, skippedExisting: 0, failed: 0 },
+    { fetched: 0, created: 0, skippedExisting: 0, skippedBySince: 0, failed: 0 },
   );
 
   return {
     startedAt,
     finishedAt: new Date().toISOString(),
     dryRun,
+    ...(since ? { since: formatSinceDate(since) } : {}),
     collections,
     creations,
     totals,

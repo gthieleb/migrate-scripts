@@ -26,7 +26,7 @@ export interface CliArgs {
   readonly write: boolean;
   /** Directory from `--export`: write files instead of contacting the target. */
   readonly exportDir?: string;
-  /** Cut from `--since`: only export calendar events from this day on. */
+  /** Cut from `--since`: only events from this day on are exported or transferred. */
   readonly since?: SinceDate;
   readonly calendars?: string[];
   readonly addressbooks?: string[];
@@ -148,11 +148,6 @@ export const parseArgs = (argv: readonly string[]): CliArgs => {
       "--export und --write schließen sich aus: --export liest nur die Quelle und schreibt Dateien, --write überträgt zur Zielseite",
     );
   }
-  if (args.since && !args.exportDir) {
-    throw new MigrationConfigError(
-      "--since gilt nur zusammen mit --export <verzeichnis> — beim Übertragen filtert es nicht",
-    );
-  }
   return args;
 };
 
@@ -191,16 +186,25 @@ const printReport = (report: MigrationReport): void => {
       );
       continue;
     }
+    const sinceSuffix =
+      collection.skippedBySince > 0
+        ? `, ${collection.skippedBySince} wegen --since ausgelassen`
+        : "";
     console.log(
-      `  ${label}: ${collection.fetched} geladen, ${collection.created} erstellt, ${collection.skippedExisting} vorhanden, ${collection.failed} Fehler`,
+      `  ${label}: ${collection.fetched} geladen${sinceSuffix}, ${collection.created} erstellt, ${collection.skippedExisting} vorhanden, ${collection.failed} Fehler`,
     );
     for (const message of collection.errors) {
       console.log(`    ! ${message}`);
     }
   }
   console.log(
-    `  Gesamt: ${report.totals.fetched} geladen, ${report.totals.created} erstellt, ${report.totals.skippedExisting} vorhanden, ${report.totals.failed} Fehler`,
+    `  Gesamt: ${report.totals.fetched} geladen, ${report.totals.skippedBySince} wegen --since ausgelassen, ${report.totals.created} erstellt, ${report.totals.skippedExisting} vorhanden, ${report.totals.failed} Fehler`,
   );
+  if (report.since) {
+    console.log(
+      `  Zeitfilter: Termine ab ${report.since}; Adressbücher sind vollständig übertragen.`,
+    );
+  }
   if (report.dryRun) {
     console.log("  Dry-Run: nichts wurde übertragen. Zum Schreiben --write anhängen.");
   }
@@ -345,6 +349,7 @@ const main = async (): Promise<void> => {
       source,
       target,
       dryRun: !args.write,
+      ...(args.since ? { since: args.since } : {}),
       ...(args.calendars ? { calendars: args.calendars } : {}),
       ...(args.addressbooks ? { addressbooks: args.addressbooks } : {}),
       ...(runOptions.skip ? { skip: runOptions.skip } : {}),

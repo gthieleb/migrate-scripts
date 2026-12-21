@@ -28,6 +28,9 @@ export interface CollectionReport {
   created: number;
   skippedExisting: number;
   failed: number;
+  // Calendar objects dropped by --since before the write attempt. They are
+  // read from the source (part of `fetched`) but deliberately not transferred.
+  skippedBySince: number;
   errors: string[];
   // Set when the collection was excluded by --skip. Such a collection is
   // listed for transparency but never fetched or transferred.
@@ -48,6 +51,8 @@ export interface MigrationReport {
   readonly startedAt: string;
   readonly finishedAt: string;
   readonly dryRun: boolean;
+  /** `YYYY-MM-DD` when `--since` was set, otherwise undefined. */
+  readonly since?: string;
   readonly collections: CollectionReport[];
   // Target collections that were created (or, in a dry run, announced).
   readonly creations: CollectionCreation[];
@@ -55,6 +60,7 @@ export interface MigrationReport {
     readonly fetched: number;
     created: number;
     skippedExisting: number;
+    skippedBySince: number;
     failed: number;
   };
 }

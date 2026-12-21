@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { parseSinceDate } from "../../src/services/export/since.js";
 import { MigrationConfigError } from "../../src/services/migration/env.js";
 import {
   ensureMailboxCollections,
@@ -44,6 +45,50 @@ const contact: DavObject = {
   uid: "v1@nc",
   data: "BEGIN:VCARD\nVERSION:3.0\nUID:v1@nc\nEND:VCARD",
   sourceUrl: "https://cloud.example.com/…/v1.vcf",
+};
+
+/** Builds the raw iCalendar text of one event object, as Nextcloud returns it. */
+const calendarData = (lines: readonly string[]): string =>
+  ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", ...lines, "END:VEVENT", "END:VCALENDAR"].join(
+    "\r\n",
+  );
+
+/** Single event in 2019, no repetition — before the 2025 cut. */
+const oldEvent: DavObject = {
+  uid: "old@nc",
+  data: calendarData(["UID:old@nc", "DTSTART:20190115T100000Z", "SUMMARY:Alt"]),
+  sourceUrl: "https://cloud.example.com/…/old.ics",
+};
+
+/** Single event in 2025-11, after the cut. */
+const newEvent: DavObject = {
+  uid: "new@nc",
+  data: calendarData(["UID:new@nc", "DTSTART:20251120T100000Z", "SUMMARY:Neu"]),
+  sourceUrl: "https://cloud.example.com/…/new.ics",
+};
+
+/** Yearly repetition started 2019, no end. */
+const endlessRecurring: DavObject = {
+  uid: "yearly@nc",
+  data: calendarData([
+    "UID:yearly@nc",
+    "DTSTART:20190110T100000Z",
+    "RRULE:FREQ=YEARLY",
+    "SUMMARY:Jedes Jahr",
+  ]),
+  sourceUrl: "https://cloud.example.com/…/yearly.ics",
+};
+
+/** Yearly repetition that ended in 2020, before the cut. */
+const endedRecurring: DavObject = {
+  uid: "ended@nc",
+  data: calendarData([
+    "UID:ended@nc",
+    "DTSTART:20190110T100000Z",
+    "RRULE:FREQ=YEARLY;UNTIL=20200110T100000Z",
+    "SUMMARY:Vorbei",
+  ]),
+  sourceUrl: "https://cloud.example.com/…/ended.ics",
 };
 
 interface RunnerFixture {
@@ -726,5 +771,156 @@ describe("runMigration", () => {
     ).rejects.toThrow(/Kalender "Personal" wurde angelegt/);
 
     expect(targetMocks.putCalendarObject).not.toHaveBeenCalled();
+  });
+
+  it("skips a single event before the cut and counts it as skippedBySince", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([oldEvent, newEvent]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+    targetMocks.putCalendarObject.mockResolvedValue("created");
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: false,
+      since: parseSinceDate("2025-01-01"),
+    });
+
+    expect(targetMocks.putCalendarObject).toHaveBeenCalledOnce();
+    expect(targetMocks.putCalendarObject.mock.calls[0]?.[1]?.uid).toBe("new@nc");
+    const calendar = report.collections.find((c) => c.kind === "calendar");
+    expect(calendar?.fetched).toBe(2);
+    expect(calendar?.skippedBySince).toBe(1);
+    expect(calendar?.created).toBe(1);
+    expect(report.totals.skippedBySince).toBe(1);
+    expect(report.since).toBe("2025-01-01");
+  });
+
+  it("keeps a recurring event from the past without an end", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([endlessRecurring]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+    targetMocks.putCalendarObject.mockResolvedValue("created");
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: false,
+      since: parseSinceDate("2025-01-01"),
+    });
+
+    expect(targetMocks.putCalendarObject).toHaveBeenCalledOnce();
+    expect(report.totals.created).toBe(1);
+    expect(report.totals.skippedBySince).toBe(0);
+  });
+
+  it("drops a recurring event whose UNTIL lies before the cut", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([endedRecurring]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+    targetMocks.putCalendarObject.mockResolvedValue("created");
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: false,
+      since: parseSinceDate("2025-01-01"),
+    });
+
+    expect(targetMocks.putCalendarObject).not.toHaveBeenCalled();
+    const calendar = report.collections.find((c) => c.kind === "calendar");
+    expect(calendar?.skippedBySince).toBe(1);
+    expect(calendar?.created).toBe(0);
+    expect(report.totals.skippedBySince).toBe(1);
+  });
+
+  it("leaves address book contacts untouched when --since is set", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([ncAddressbook]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([oldEvent]);
+    sourceMocks.fetchContacts.mockResolvedValue([contact]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([mbAddressbook]);
+    targetMocks.putCalendarObject.mockResolvedValue("created");
+    targetMocks.putContactObject.mockResolvedValue("created");
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: false,
+      since: parseSinceDate("2025-01-01"),
+    });
+
+    expect(targetMocks.putCalendarObject).not.toHaveBeenCalled();
+    expect(targetMocks.putContactObject).toHaveBeenCalledOnce();
+    const book = report.collections.find((c) => c.kind === "addressbook");
+    expect(book?.fetched).toBe(1);
+    expect(book?.created).toBe(1);
+    expect(book?.skippedBySince).toBe(0);
+  });
+
+  it("counts the dropped events in a dry run without writing anything", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([ncAddressbook]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([oldEvent, newEvent, endedRecurring]);
+    sourceMocks.fetchContacts.mockResolvedValue([contact]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([mbAddressbook]);
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: true,
+      since: parseSinceDate("2025-01-01"),
+    });
+
+    expect(targetMocks.putCalendarObject).not.toHaveBeenCalled();
+    expect(targetMocks.putContactObject).not.toHaveBeenCalled();
+    const calendar = report.collections.find((c) => c.kind === "calendar");
+    expect(calendar?.fetched).toBe(3);
+    expect(calendar?.skippedBySince).toBe(2);
+    expect(report.totals.fetched).toBe(4);
+    expect(report.totals.skippedBySince).toBe(2);
+  });
+
+  it("keeps calendar data it cannot judge instead of dropping it", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    const broken: DavObject = {
+      uid: "broken@nc",
+      data: "kein iCalendar",
+      sourceUrl: "https://cloud.example.com/…/broken.ics",
+    };
+    const withoutStart: DavObject = {
+      uid: "nostart@nc",
+      data: calendarData(["UID:nostart@nc", "SUMMARY:Ohne Start"]),
+      sourceUrl: "https://cloud.example.com/…/nostart.ics",
+    };
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([broken, withoutStart]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+    targetMocks.putCalendarObject.mockResolvedValue("created");
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: false,
+      since: parseSinceDate("2025-01-01"),
+    });
+
+    expect(targetMocks.putCalendarObject).toHaveBeenCalledTimes(2);
+    expect(report.totals.skippedBySince).toBe(0);
   });
 });

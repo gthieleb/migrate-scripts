@@ -201,9 +201,20 @@ describe("parseArgs", () => {
     );
   });
 
-  it("rejects --since without --export", () => {
-    expect(() => parseArgs(["--since", "2025-10-01"])).toThrow(MigrationConfigError);
-    expect(() => parseArgs(["--since", "2025-10-01"])).toThrow(/nur zusammen mit --export/);
+  it("accepts --since without --export and applies it to the transfer", () => {
+    const dryRunArgs = parseArgs(["--since", "2025-10-01"]);
+    expect(dryRunArgs.since).toEqual({ year: 2025, month: 10, day: 1 });
+    expect(dryRunArgs.exportDir).toBeUndefined();
+    expect(dryRunArgs.write).toBe(false);
+
+    const writeArgs = parseArgs(["--write", "--since", "2025-10-01"]);
+    expect(writeArgs.since).toEqual({ year: 2025, month: 10, day: 1 });
+    expect(writeArgs.write).toBe(true);
+  });
+
+  it("rejects an unusable --since date without --export as well", () => {
+    expect(() => parseArgs(["--since", "2025-02-30"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--since", "Oktober"])).toThrow(/Ungültiger Wert für --since/);
   });
 
   it("keeps the collection filters next to --export and --since", () => {

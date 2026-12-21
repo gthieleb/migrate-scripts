@@ -47,7 +47,7 @@
 - [ ] 7.3 Ursache der 353 abgelehnten Kalenderobjekte (Status 400) am echten Ziel bestätigen und dokumentieren. Prüfen: ein Termin, dessen Kennung zuvor abgelehnt wurde, wird angenommen; Ergebnis im Bericht oder in der Doku genannt.
 - [ ] 7.4 App-Passwörter für Katja und Nepomuk über die sichere Eingabeseite annehmen, in 1Password ablegen (`mailbox.org — Katja Stolzenberg (CalDAV/CardDAV-Ziel)`, `mailbox.org — Nepomuk Stolzenberg (CalDAV/CardDAV-Ziel)`) und per Hash nachweisen. Prüfen: `MATCH` für beide, `op`-Item vorhanden.
 - [ ] 7.5 Übertragung in Katjas Konto: Kalender `Personal` und Adressbuch `Kontakte` anlegen, 869 Termine ab 2025 und 784 Kontakte schreiben, Pause und Wiederholung aktiv. Prüfen: Bericht ohne Fehler, Zahlen stimmen mit dem Export überein.
-- [ ] 7.7 Zeitfilter `--since` auch im Schreibpfad: Termine vor dem Stichtag werden nicht übertragen, Kontakte bleiben unberührt, der Bericht nennt je Kalender die ausgelassenen Termine; dieselbe Regel wie beim Export. Prüfen: Tests decken Termin davor, wiederkehrenden Termin und Adressbücher ab.
+- [x] 7.7 Zeitfilter `--since` auch im Schreibpfad: Termine vor dem Stichtag werden nicht übertragen, Kontakte bleiben unberührt, der Bericht nennt je Kalender die ausgelassenen Termine; dieselbe Regel wie beim Export. Prüfen: Tests decken Termin davor, wiederkehrenden Termin und Adressbücher ab.
 - [ ] 7.6 Kalender in Nepomuks Konto anlegen und die Quellzuordnung klären (in Nextcloud gibt es keinen eigenen Kalender für ihn). Prüfen: Entscheidung des Nutzers liegt vor, Kalender vorhanden.
 
 ## 8. Teilen, Prüfung, Doku
