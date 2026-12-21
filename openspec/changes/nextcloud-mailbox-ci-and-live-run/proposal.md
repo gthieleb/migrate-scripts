@@ -9,7 +9,8 @@ Das Tool `nextcloud-mailbox` ist seit dem ersten Commit (2026-09-09) unveränder
 - Testaufruf reparieren: Vitest-Konfiguration so legen, dass `npm test -w nextcloud-mailbox` und der Aufruf aus dem Repo-Hauptordner beide die 44 vorhandenen Tests ausführen.
 - Root-Skripte ergänzen, damit Prüfungen aus dem Hauptordner einheitlich startbar sind (`test`, `check`).
 - GitHub-Pipeline instand setzen: reproduzierbare Installation (`npm ci`), Testlauf, Typprüfung und Biome-Prüfung auf Node 20 und 22.
-- Einen echten Migrationslauf durchführen: zuerst Trockenlauf gegen die reale Nextcloud-Instanz, Ergebnis prüfen, dann Übertragung mit `--write` und Bericht als JSON ablegen.
+- Den Lauf wiederholbar machen: Auswahl, Zuordnungen und Berichtspfad stehen in einer Konfigurationsdatei, gestartet wird über ein Skript, Trockenlauf bleibt die Voreinstellung.
+- Einen echten Migrationslauf ermöglichen: zuerst Trockenlauf gegen die reale Nextcloud-Instanz, Ergebnis prüfen, dann Übertragung mit `--write` und Bericht als JSON ablegen. Den Schreiblauf startet der Nutzer selbst über das Skript.
 - Ergebnis des Laufs dokumentieren (was übertragen wurde, was übersprungen wurde, welche Grenzen sichtbar wurden).
 - OpenSpec als Planungsgrundlage im Repo etablieren.
 
@@ -21,6 +22,7 @@ Nicht Teil dieses Changes: neue Funktionen wie WebDAV-Dateien, Aufgaben (VTODO) 
 
 - `nextcloud-mailbox-migration`: Verhalten des Migrationswerkzeugs beim Lauf gegen Nextcloud und mailbox.org (Trockenlauf als Standard, Schreiben nur auf Anforderung, Umgang mit Duplikaten, Berichtsausgabe, Abbruch bei Verbindungsfehlern).
 - `repo-quality-gates`: Verhalten der Prüfungen im Repository (Testkommando führt die gesamte Testsuite aus, Pipeline prüft Typen und Format und ist auf den unterstützten Node-Versionen grün).
+- `migration-run-config`: Wiederholbarer Lauf über eine Konfigurationsdatei und ein Startskript, mit Trockenlauf als Voreinstellung.
 
 ### Modified Capabilities
 

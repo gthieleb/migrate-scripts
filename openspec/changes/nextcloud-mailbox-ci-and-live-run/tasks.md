@@ -22,23 +22,30 @@
 - [x] 3.5 CLI-Optionen `--skip <name>` und `--map <quelle>=<ziel>` implementieren, samt Tests für Ausschluss, Vorrang der Zuordnung und Abbruch bei fehlendem Ziel. Prüfen: `npm test` grün, neue Tests decken beide Optionen ab.
 - [x] 3.6 Trockenlauf mit Ausschlüssen und Zuordnungen wiederholen. Prüfen: Bericht zeigt `Personal` → `Personal`, `Personal (katja)` → `Personal (katja)`, `Contacts` → `Kontakte`, `Contacts (katja)` → `Kontakte (katja)`, und die virtuellen Sammlungen fehlen.
 
-## 4. Übertragung durchführen
+## 4. Konfigurationsdatei und Startskript
 
-- [ ] 4.1 Nach ausdrücklicher Freigabe den Lauf mit `--write --report migration-report.json` ausführen. Prüfen: Bericht liegt vor, Zahlen entsprechen dem Trockenlauf abzüglich der bereits vorhandenen Objekte.
-- [ ] 4.2 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im mailbox.org-Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
-- [ ] 4.3 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene und übersprungene Mengen, aufgetretene Besonderheiten). Prüfen: Abschnitt vorhanden und mit den Zahlen aus `migration-report.json` konsistent.
-- [ ] 4.4 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
+- [ ] 4.1 CLI-Option `--config <pfad>` einbauen: JSON mit `skip`, `map` und `report`; unbekannte Schlüssel führen zum Abbruch mit Nennung des Schlüssels; Befehlszeile hat Vorrang. Prüfen: Tests decken gültige Datei, fehlende Datei, falsches JSON, unbekannten Schlüssel und Vorrang ab.
+- [ ] 4.2 `nextcloud-mailbox/migrate.config.json` mit den vereinbarten Ausschlüssen und Zuordnungen anlegen und im Paket dokumentieren. Prüfen: Trockenlauf über die Datei liefert dieselbe Zuordnung wie der Lauf mit Einzeloptionen.
+- [ ] 4.3 `nextcloud-mailbox/migrate.sh` anlegen: Konfigurationsdatei verwenden, `.env` prüfen und mit klarer Meldung auf `.env.example` verweisen, Argumente durchreichen, Exit-Code übernehmen, ausführbar machen. Prüfen: `./migrate.sh` startet den Trockenlauf, `./migrate.sh` ohne `.env` bricht mit der Meldung ab.
+- [ ] 4.4 Beide READMEs auf den Skriptaufruf umstellen (Trockenlauf, Schreiblauf, Konfigurationsdatei). Prüfen: die beschriebenen Aufrufe stimmen mit dem Skript überein.
 
-## 5. Vorprüfung vor dem Commit
+## 5. Übertragung durchführen
 
-- [x] 5.1 `.pre-commit-config.yaml` mit `gitleaks` und den Basisprüfungen aus `pre-commit-hooks` anlegen und sinnvolle Ausschlüsse für `node_modules/` und Berichtsdateien eintragen. Prüfen: `pre-commit run --all-files` endet ohne Befund.
-- [x] 5.2 `pre-commit` per `uv` in `~/.venv` bereitstellen und im Repository aktivieren (`pre-commit install`). Prüfen: `.git/hooks/pre-commit` existiert, ein normaler Commit läuft durch die Hooks.
-- [x] 5.3 Gegenprobe für den Geheimnisschutz: eine Wegwerfdatei mit einem erkennbaren Testschlüssel anlegen, `pre-commit run --files` darauf anwenden, Blockade beobachten und die Datei wieder löschen. Prüfen: der Hook blockiert, nach dem Löschen ist der Arbeitsbaum sauber.
+- [ ] 5.1 Der Nutzer startet `./migrate.sh --write` selbst. Prüfen: Bericht `migration-report.json` liegt vor, Zahlen entsprechen dem Trockenlauf abzüglich der bereits vorhandenen Objekte.
+- [ ] 5.2 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im mailbox.org-Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
+- [ ] 5.3 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene und übersprungene Mengen, aufgetretene Besonderheiten). Prüfen: Abschnitt vorhanden und mit den Zahlen aus `migration-report.json` konsistent.
+- [ ] 5.4 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
 
-## 6. Abschluss
+## 6. Vorprüfung vor dem Commit
 
-- [ ] 6.1 `openspec validate nextcloud-mailbox-ci-and-live-run --strict` und `npx tsc --noEmit` und `npm test` ausführen. Prüfen: alle drei ohne Fehler.
-- [ ] 6.2 Ergebnisse committen und pushen, Pipeline erneut beobachten. Prüfen: Pipeline grün, Arbeitsbaum ohne ungewollte Dateien.
+- [x] 6.1 `.pre-commit-config.yaml` mit `gitleaks` und den Basisprüfungen aus `pre-commit-hooks` anlegen und sinnvolle Ausschlüsse für `node_modules/` und Berichtsdateien eintragen. Prüfen: `pre-commit run --all-files` endet ohne Befund.
+- [x] 6.2 `pre-commit` per `uv` in `~/.venv` bereitstellen und im Repository aktivieren (`pre-commit install`). Prüfen: `.git/hooks/pre-commit` existiert, ein normaler Commit läuft durch die Hooks.
+- [x] 6.3 Gegenprobe für den Geheimnisschutz: eine Wegwerfdatei mit einem erkennbaren Testschlüssel anlegen, `pre-commit run --files` darauf anwenden, Blockade beobachten und die Datei wieder löschen. Prüfen: der Hook blockiert, nach dem Löschen ist der Arbeitsbaum sauber.
+
+## 7. Abschluss
+
+- [ ] 7.1 `openspec validate nextcloud-mailbox-ci-and-live-run --strict` und `npx tsc --noEmit` und `npm test` ausführen. Prüfen: alle drei ohne Fehler.
+- [ ] 7.2 Ergebnisse committen und pushen, Pipeline erneut beobachten. Prüfen: Pipeline grün, Arbeitsbaum ohne ungewollte Dateien.
 
 ## Workflow follow-up
 

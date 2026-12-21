@@ -55,6 +55,14 @@ Zielkollektion von Hand leeren, nicht über das Werkzeug.
 Die Datei ist bereits in `.gitignore`. Ist sie nicht vorhanden, wird sie aus `.env.example` erzeugt
 und die Werte werden über einen Kanal eingesetzt, nicht im Gesprächsverlauf genannt.
 
+**7. Auswahl und Zuordnung stehen in einer JSON-Datei, das Skript bleibt dünn.**
+Entschieden am 2026-12-21: der Nutzer startet den Lauf selbst und will die Einstellungen ohne Codeänderung
+anpassen. Deshalb liest die CLI die Datei (`--config`), statt dass ein Shell-Skript Argumente
+zusammensetzt. Vorteile: das Einlesen ist in TypeScript testbar, Tippfehler in Schlüsseln fallen auf,
+und Befehlszeilenangaben können die Datei übersteuern. `migrate.sh` prüft nur `.env`, reicht Argumente
+durch und übernimmt den Exit-Code. Alternative wäre ein reines Shell-Skript mit fester Argumentliste
+gewesen, dann wäre jede Änderung an der Auswahl eine Codeänderung.
+
 ## Risks / Trade-offs
 
 - [Der Live-Lauf schreibt in das echte Konto und lässt sich nicht rückgängig machen] → Trockenlauf
