@@ -27,9 +27,9 @@
 
 ## 5. Vorprüfung vor dem Commit
 
-- [ ] 5.1 `.pre-commit-config.yaml` mit `gitleaks` und den Basisprüfungen aus `pre-commit-hooks` anlegen und sinnvolle Ausschlüsse für `node_modules/` und Berichtsdateien eintragen. Prüfen: `pre-commit run --all-files` endet ohne Befund.
-- [ ] 5.2 `pre-commit` per `uv` in `~/.venv` bereitstellen und im Repository aktivieren (`pre-commit install`). Prüfen: `.git/hooks/pre-commit` existiert, ein normaler Commit läuft durch die Hooks.
-- [ ] 5.3 Gegenprobe für den Geheimnisschutz: eine Wegwerfdatei mit einem erkennbaren Testschlüssel anlegen, `pre-commit run --files` darauf anwenden, Blockade beobachten und die Datei wieder löschen. Prüfen: der Hook blockiert, nach dem Löschen ist der Arbeitsbaum sauber.
+- [x] 5.1 `.pre-commit-config.yaml` mit `gitleaks` und den Basisprüfungen aus `pre-commit-hooks` anlegen und sinnvolle Ausschlüsse für `node_modules/` und Berichtsdateien eintragen. Prüfen: `pre-commit run --all-files` endet ohne Befund.
+- [x] 5.2 `pre-commit` per `uv` in `~/.venv` bereitstellen und im Repository aktivieren (`pre-commit install`). Prüfen: `.git/hooks/pre-commit` existiert, ein normaler Commit läuft durch die Hooks.
+- [x] 5.3 Gegenprobe für den Geheimnisschutz: eine Wegwerfdatei mit einem erkennbaren Testschlüssel anlegen, `pre-commit run --files` darauf anwenden, Blockade beobachten und die Datei wieder löschen. Prüfen: der Hook blockiert, nach dem Löschen ist der Arbeitsbaum sauber.
 
 ## 6. Abschluss
 
