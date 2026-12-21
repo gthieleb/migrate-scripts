@@ -7,6 +7,10 @@
   "workspaces": [
     "nextcloud-mailbox"
   ],
+  "scripts": {
+    "test": "npm test -w nextcloud-mailbox",
+    "check": "biome check"
+  },
   "engines": {
     "node": ">=20.0.0"
   }
