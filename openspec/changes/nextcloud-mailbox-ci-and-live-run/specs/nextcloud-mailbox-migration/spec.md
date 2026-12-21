@@ -1,0 +1,98 @@
+# Spec Delta
+
+## Purpose
+
+Überträgt Kalender-Einträge (CalDAV) und Kontakte (CardDAV) von einer Nextcloud-Instanz zu mailbox.org, ohne Daten auf der Quelle zu verändern.
+
+## ADDED Requirements
+
+### Requirement: Trockenlauf als Standard
+
+Das Werkzeug MUST ohne ausdrückliche Schreibanforderung (`--write`) keine Daten auf der Zielseite anlegen oder verändern. Es MUST je Quellkollektion berichten, wie viele Objekte übertragen würden.
+
+#### Scenario: Lauf ohne Schreibschalter
+
+- **WHEN** das Werkzeug ohne `--write` gestartet wird
+- **THEN** werden ausschließlich lesende Anfragen an die Zielseite gestellt und je Kollektion die Anzahl der zu übertragenden Objekte ausgegeben
+
+#### Scenario: Lauf mit Schreibschalter
+
+- **WHEN** das Werkzeug mit `--write` gestartet wird
+- **THEN** werden die Objekte auf der Zielseite angelegt
+
+### Requirement: Objekttreue Übertragung
+
+Jedes übertragene Objekt MUST als rohes iCal- beziehungsweise vCard-Objekt gesendet werden, wobei die im Objekt enthaltene UID unverändert bleibt.
+
+#### Scenario: Kalendereintrag wird übertragen
+
+- **WHEN** ein Kalendereintrag aus der Quelle gelesen wird
+- **THEN** liegt er auf der Zielseite mit identischer UID und unverändertem Inhalt vor
+
+### Requirement: Keine Überschreibung vorhandener Objekte
+
+Existiert auf der Zielseite bereits ein Objekt mit derselben UID, MUST das Werkzeug dieses Objekt unverändert lassen und den Vorgang als übersprungen zählen. Eine Ablehnung durch die Zielseite wegen bestehender Ressource MUST NICHT als Fehler gewertet werden.
+
+#### Scenario: Objekt existiert bereits im Ziel
+
+- **WHEN** ein Objekt mit bereits vorhandener UID übertragen werden soll
+- **THEN** bleibt das vorhandene Zielobjekt unverändert und der Vorgang erscheint im Ergebnis als übersprungen
+
+### Requirement: Zuordnung der Kollektionen über den Namen
+
+Das Werkzeug MUST Quellkalender und Quelladressbücher über ihren Namen ohne Beachtung der Groß- und Kleinschreibung einer Zielkollektion zuordnen. Findet es keine gleichnamige Zielkollektion, MUST es die erste verfügbare Zielkollektion verwenden und diese Zuordnung im Bericht ausweisen.
+
+#### Scenario: Gleichnamige Kollektion vorhanden
+
+- **WHEN** ein Quellkalender und eine Zielkollektion denselben Namen in abweichender Schreibweise tragen
+- **THEN** werden die Objekte in diese Zielkollektion geschrieben
+
+#### Scenario: Keine gleichnamige Kollektion vorhanden
+
+- **WHEN** für einen Quellkalender keine Zielkollektion mit gleichem Namen existiert
+- **THEN** werden die Objekte in die erste verfügbare Zielkollektion geschrieben und die Ersatzzuordnung im Bericht genannt
+
+### Requirement: Auswahl einzelner Kollektionen
+
+Das Werkzeug MUST die Übertragung auf ausdrücklich genannte Kalender (`--calendars`) oder Adressbücher (`--addressbooks`) einschränken können. Nicht genannte Kollektionen MUST unberücksichtigt bleiben.
+
+#### Scenario: Einschränkung auf einen Kalender
+
+- **WHEN** das Werkzeug mit `--calendars "Persönlich"` gestartet wird
+- **THEN** werden nur Objekte aus diesem Kalender bearbeitet
+
+### Requirement: Bericht als Datei
+
+Auf Anforderung (`--report <pfad>`) MUST das Werkzeug einen Bericht schreiben, der je Kollektion die Anzahl übertragener, übersprungener und fehlgeschlagener Objekte enthält.
+
+#### Scenario: Bericht wird angefordert
+
+- **WHEN** das Werkzeug mit `--report bericht.json` läuft
+- **THEN** liegt nach dem Lauf eine Datei `bericht.json` mit den Zählern je Kollektion vor
+
+### Requirement: Verbindungsprüfung vor der Migration
+
+Vor dem ersten Schreibzugriff MUST das Werkzeug die Erreichbarkeit und die Berechtigung beider Seiten prüfen. Schlägt die Prüfung fehl, MUST es mit einer verständlichen Meldung zum fehlenden oder falschen Zugangsdatum abbrechen, ohne Objekte zu übertragen.
+
+#### Scenario: Ungültiges Zielpasswort
+
+- **WHEN** die Zielseite die Anmeldung ablehnt
+- **THEN** bricht das Werkzeug mit einem Hinweis auf das App-Passwort ab und überträgt nichts
+
+### Requirement: Virtuelle und nicht unterstützte Kollektionen bleiben unberücksichtigt
+
+Das Werkzeug MUST die Postfach-Kollektionen der Terminplanung, virtuelle Kalender wie den Geburtstagskalender und reine Aufgabenkollektionen auf der Zielseite überspringen. Eine Ablehnung durch die Zielseite bei virtuellen Kollektionen MUST NICHT als Fehler gezählt werden.
+
+#### Scenario: Geburtstagskalender in der Quelle
+
+- **WHEN** die Quelle einen virtuellen Geburtstagskalender enthält
+- **THEN** wird dieser nicht übertragen und nicht als Fehler gezählt
+
+### Requirement: Keine Veränderung der Quelle
+
+Das Werkzeug MUST auf der Quellseite ausschließlich lesend arbeiten.
+
+#### Scenario: Lauf gegen die Quelle
+
+- **WHEN** eine Migration vollständig durchläuft
+- **THEN** wurden auf der Quellseite keine Objekte angelegt, verändert oder gelöscht

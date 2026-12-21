@@ -1,0 +1,36 @@
+# Tasks
+
+## 1. Testaufruf und Prüfskripte
+
+- [ ] 1.1 Vitest-Konfiguration in `nextcloud-mailbox/` anlegen (Einschluss `tests/**`, Node-Umgebung, Mocks zurücksetzen wie bisher) und die Konfiguration im Hauptordner entfernen. Prüfen: `npm test` in `nextcloud-mailbox` findet die Testdateien.
+- [ ] 1.2 Im Hauptordner die Skripte `test` (Weiterleitung an den Workspace) und `check` (Biome über den Quelltext) ergänzen. Prüfen: `npm test` und `npm run check` laufen im Hauptordner mit Exit-Code 0.
+- [ ] 1.3 README im Hauptordner und im Paket auf die tatsächlich funktionierenden Kommandos umstellen. Prüfen: beide genannten Kommandos laufen wie beschrieben.
+- [ ] 1.4 Testsuite im Paketverzeichnis ausführen. Prüfen: 44 Tests grün, Ausgabe nennt die Gesamtzahl.
+
+## 2. Pipeline
+
+- [ ] 2.1 CI-Workflow auf `npm ci`, Testlauf, `tsc --noEmit` und `biome ci` umstellen. Prüfen: `act`-Ersatz entfällt, deshalb lokale Gegenprobe mit denselben Kommandos in einem leeren `node_modules`-Zustand (`npm ci` erneut) mit Exit-Code 0.
+- [ ] 2.2 Branch pushen und den Pipeline-Lauf auf Node 20 und 22 beobachten. Prüfen: `gh run list` zeigt für beide Versionen Erfolg.
+
+## 3. Live-Lauf vorbereiten
+
+- [ ] 3.1 Lokale `.env` aus `.env.example` erzeugen und die Werte über den vereinbarten Kanal einsetzen, ohne Werte im Gespräch zu nennen. Prüfen: Datei existiert, ist nicht versioniert (`git status` zeigt sie nicht), Werte stammen aus der Eingabe des Nutzers.
+- [ ] 3.2 Trockenlauf mit Bericht starten (`--report dry-run-report.json`). Prüfen: Lauf endet ohne Fehler, Bericht nennt je Kollektion die Anzahl der Objekte.
+- [ ] 3.3 Zahlen aus dem Trockenlauf gegen die Erwartung des Nutzers abgleichen und die Zielzuordnung je Kalender und Adressbuch prüfen. Prüfen: Nutzer bestätigt die Zuordnung, oder die Auswahl wird per `--calendars`/`--addressbooks` eingeschränkt und der Trockenlauf wiederholt.
+
+## 4. Übertragung durchführen
+
+- [ ] 4.1 Nach ausdrücklicher Freigabe den Lauf mit `--write --report migration-report.json` ausführen. Prüfen: Bericht liegt vor, Zahlen entsprechen dem Trockenlauf abzüglich der bereits vorhandenen Objekte.
+- [ ] 4.2 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im mailbox.org-Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
+- [ ] 4.3 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene und übersprungene Mengen, aufgetretene Besonderheiten). Prüfen: Abschnitt vorhanden und mit den Zahlen aus `migration-report.json` konsistent.
+- [ ] 4.4 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
+
+## 5. Abschluss
+
+- [ ] 5.1 `openspec validate nextcloud-mailbox-ci-and-live-run --strict` und `npx tsc --noEmit` und `npm test` ausführen. Prüfen: alle drei ohne Fehler.
+- [ ] 5.2 Ergebnisse committen und pushen, Pipeline erneut beobachten. Prüfen: Pipeline grün, Arbeitsbaum ohne ungewollte Dateien.
+
+## Workflow follow-up
+
+- Archivieren des Changes erst nach Abschluss aller Aufgaben, mit `openspec archive`.
+- Offene Frage aus `design.md`: ob `pre-commit` in diesem Repository eingeführt wird. Nicht Teil dieses Changes.
