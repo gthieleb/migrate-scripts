@@ -9,6 +9,7 @@ import {
 } from "../services/migration/env.js";
 import { mailboxTargetClient } from "../services/migration/mailboxTarget.js";
 import { nextcloudSourceClient } from "../services/migration/nextcloudSource.js";
+import { loadRunConfig, resolveRunOptions } from "../services/migration/runConfig.js";
 import { type CollectionMappingEntry, runMigration } from "../services/migration/runner.js";
 import type { MigrationReport } from "../services/migration/types.js";
 import { checkDavEndpoint } from "./connectionCheck.js";
@@ -20,6 +21,7 @@ export interface CliArgs {
   readonly skip?: string[];
   readonly mapping?: CollectionMappingEntry[];
   readonly report?: string;
+  readonly config?: string;
 }
 
 /** Splits a comma separated CLI value and drops empty segments. */
@@ -55,6 +57,7 @@ export const parseArgs = (argv: readonly string[]): CliArgs => {
     skip?: string[];
     mapping?: CollectionMappingEntry[];
     report?: string;
+    config?: string;
   } = {
     write: false,
   };
@@ -91,6 +94,9 @@ export const parseArgs = (argv: readonly string[]): CliArgs => {
       index += 1;
       const value = argv[index];
       if (value) args.report = value;
+    } else if (arg === "--config") {
+      index += 1;
+      args.config = requireValue("--config", index);
     } else {
       throw new MigrationConfigError(`Unbekanntes Argument: ${arg ?? "(leer)"}`);
     }
@@ -171,6 +177,13 @@ const runChecks = async (
 const main = async (): Promise<void> => {
   const args = parseArgs(process.argv.slice(2));
 
+  // Read the config file first: a typo must fail before any network access.
+  const fileConfig = args.config ? await loadRunConfig(args.config) : {};
+  const runOptions = resolveRunOptions(args, fileConfig);
+  if (args.config) {
+    console.log(`Konfiguration geladen: ${args.config}`);
+  }
+
   const prompt: PromptFn & { close: () => void } = createNodePrompt();
   try {
     const nc = await resolveNextcloudCredentials({ env: readEnv(), prompt });
@@ -199,15 +212,15 @@ const main = async (): Promise<void> => {
       dryRun: !args.write,
       ...(args.calendars ? { calendars: args.calendars } : {}),
       ...(args.addressbooks ? { addressbooks: args.addressbooks } : {}),
-      ...(args.skip ? { skip: args.skip } : {}),
-      ...(args.mapping ? { mapping: args.mapping } : {}),
+      ...(runOptions.skip ? { skip: runOptions.skip } : {}),
+      ...(runOptions.mapping ? { mapping: runOptions.mapping } : {}),
       log: (message) => console.log(message),
     });
 
     printReport(report);
 
-    if (args.report) {
-      await writeReportFile(report, args.report);
+    if (runOptions.report) {
+      await writeReportFile(report, runOptions.report);
     }
 
     if (report.totals.failed > 0) {
