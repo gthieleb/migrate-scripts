@@ -1,0 +1,8 @@
+{
+  "skip": ["Contact birthdays", "Accounts", "Recently contacted"],
+  "map": [
+    { "source": "Contacts", "target": "Kontakte" },
+    { "source": "Contacts (katja)", "target": "Kontakte (katja)" }
+  ],
+  "report": "migration-report.json"
+}

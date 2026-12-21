@@ -29,19 +29,33 @@ Live-Verifiziert: Dieses Passwort funktioniert für `https://dav.mailbox.org/cal
 
 ## Verwendung
 
-```bash
-# Dry-Run (Default): zeigt, was übertragen würde — schreibt nichts
-npm run migrate
+Eine `.env` in diesem Verzeichnis ist Pflicht (Vorlage: [`.env.example`](./.env.example)); fehlt sie, bricht `migrate.sh` mit einem Hinweis ab. Gebraucht werden `NC_URL`, `NC_USER`, `NC_APP_PASSWORD`, `MAILBOX_EMAIL` und `MAILBOX_PASSWORD`.
 
-# Bericht als Datei
-npm run migrate -- --report migration-report.json
+Die Einstellungen des Laufs stehen in [`migrate.config.json`](./migrate.config.json):
+
+| Schlüssel | Bedeutung |
+|---|---|
+| `skip` | Quellkollektionen, die nicht übertragen werden |
+| `map` | feste Zuordnung Quelle → Ziel (je Eintrag `source` und `target`) |
+| `report` | Pfad des Berichts beim Schreiben (`migration-report.json`) |
+
+Gestartet wird über das Skript, das selbst in sein Verzeichnis wechselt:
+
+```bash
+# Trockenlauf (Default): zeigt, was übertragen würde, schreibt nichts
+# Bericht landet in dry-run-report.json, damit die Schreibbilanz erhalten bleibt
+./migrate.sh
 
 # Tatsächlich schreiben (bestehende Objekte mit gleicher UID werden übersprungen)
-npm run migrate -- --write
+# Bericht landet in migration-report.json aus der Konfigurationsdatei
+./migrate.sh --write
 
-# Nur bestimmte Kollektionen (Name-Matching case-insensitive)
-npm run migrate -- --write --calendars "Persönlich,Arbeit" --addressbooks Kontakte
+# Einzelne Angaben übersteuern die Konfigurationsdatei
+./migrate.sh --write --calendars "Persönlich,Arbeit" --addressbooks Kontakte
+./migrate.sh --skip "Contact birthdays" --map "Contacts=Kontakte"
 ```
+
+Zusätzliche Argumente wie `--skip`, `--map`, `--calendars`, `--addressbooks` und `--report` werden unverändert an das Werkzeug weitergereicht und haben Vorrang vor der Konfigurationsdatei. Der Exit-Code des Werkzeugs ist der Exit-Code des Skripts.
 
 ### Verhalten
 
@@ -77,7 +91,7 @@ src/services/migration/
   runner.ts            Orchestrierung, Name-Mapping, Dry-Run, Report
   types.ts             geteilte Typen (DavCollection, DavObject, Report)
 src/cli/
-  migrate.ts           CLI-Entry (npm run migrate)
+  migrate.ts           CLI-Entry (Aufruf über ./migrate.sh)
   connectionCheck.ts   Verbindungsprüfungen mit typisierten Hinweisen
 ```
 
