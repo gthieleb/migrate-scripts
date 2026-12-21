@@ -7,6 +7,7 @@ export interface RunConfig {
   readonly skip?: readonly string[];
   readonly mapping?: ReadonlyArray<CollectionMappingEntry>;
   readonly report?: string;
+  readonly delay?: number;
 }
 
 // The subset of CLI arguments that can override a config file entry.
@@ -14,9 +15,10 @@ export interface RunOptions {
   readonly skip?: readonly string[];
   readonly mapping?: ReadonlyArray<CollectionMappingEntry>;
   readonly report?: string;
+  readonly delay?: number;
 }
 
-const allowedKeys = ["skip", "map", "report"] as const;
+const allowedKeys = ["skip", "map", "report", "delay"] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -86,6 +88,15 @@ const parseReport = (value: unknown, path: string): string => {
   return report;
 };
 
+const parseDelay = (value: unknown, path: string): number => {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new MigrationConfigError(
+      `Schlüssel "delay" in Konfigurationsdatei "${path}" muss eine ganze Zahl in Millisekunden sein (0 oder größer)`,
+    );
+  }
+  return value;
+};
+
 /**
  * Validates an already parsed JSON value against the `--config` schema.
  * Pure function: no filesystem access, so it is testable without temp files.
@@ -109,11 +120,13 @@ export const parseRunConfig = (value: unknown, path: string): RunConfig => {
   const skip = value.skip === undefined ? undefined : parseSkip(value.skip, path);
   const mapping = value.map === undefined ? undefined : parseMapping(value.map, path);
   const report = value.report === undefined ? undefined : parseReport(value.report, path);
+  const delay = value.delay === undefined ? undefined : parseDelay(value.delay, path);
 
   return {
     ...(skip ? { skip } : {}),
     ...(mapping ? { mapping } : {}),
     ...(report ? { report } : {}),
+    ...(delay !== undefined ? { delay } : {}),
   };
 };
 
@@ -155,9 +168,11 @@ export const resolveRunOptions = (cli: RunOptions, config: RunConfig): RunOption
   const skip = cli.skip ?? config.skip;
   const mapping = cli.mapping ?? config.mapping;
   const report = cli.report ?? config.report;
+  const delay = cli.delay ?? config.delay;
   return {
     ...(skip ? { skip } : {}),
     ...(mapping ? { mapping } : {}),
     ...(report ? { report } : {}),
+    ...(delay !== undefined ? { delay } : {}),
   };
 };

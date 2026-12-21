@@ -7,7 +7,7 @@ import {
   resolveMailboxCredentials,
   resolveNextcloudCredentials,
 } from "../services/migration/env.js";
-import { mailboxTargetClient } from "../services/migration/mailboxTarget.js";
+import { defaultWriteDelayMs, mailboxTargetClient } from "../services/migration/mailboxTarget.js";
 import { nextcloudSourceClient } from "../services/migration/nextcloudSource.js";
 import { loadRunConfig, resolveRunOptions } from "../services/migration/runConfig.js";
 import { type CollectionMappingEntry, runMigration } from "../services/migration/runner.js";
@@ -22,6 +22,7 @@ export interface CliArgs {
   readonly mapping?: CollectionMappingEntry[];
   readonly report?: string;
   readonly config?: string;
+  readonly delay?: number;
 }
 
 /** Splits a comma separated CLI value and drops empty segments. */
@@ -30,6 +31,17 @@ const parseList = (value: string): string[] =>
     .split(",")
     .map((part) => part.trim())
     .filter((part) => part.length > 0);
+
+/** Parses the pause in milliseconds for `--delay`. Only whole, non-negative numbers. */
+export const parseDelayMs = (raw: string): number => {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    throw new MigrationConfigError(
+      `Ungültiger Wert für --delay: "${raw}" — erwartet wird eine ganze Zahl in Millisekunden (0 oder größer)`,
+    );
+  }
+  return Number(trimmed);
+};
 
 /** Parses one `<quelle>=<ziel>` pair of `--map`. */
 export const parseMappingEntry = (raw: string): CollectionMappingEntry => {
@@ -58,6 +70,7 @@ export const parseArgs = (argv: readonly string[]): CliArgs => {
     mapping?: CollectionMappingEntry[];
     report?: string;
     config?: string;
+    delay?: number;
   } = {
     write: false,
   };
@@ -97,6 +110,9 @@ export const parseArgs = (argv: readonly string[]): CliArgs => {
     } else if (arg === "--config") {
       index += 1;
       args.config = requireValue("--config", index);
+    } else if (arg === "--delay") {
+      index += 1;
+      args.delay = parseDelayMs(requireValue("--delay", index));
     } else {
       throw new MigrationConfigError(`Unbekanntes Argument: ${arg ?? "(leer)"}`);
     }
@@ -204,7 +220,15 @@ const main = async (): Promise<void> => {
       user: nc.user,
       appPassword: nc.appPassword,
     });
-    const target = mailboxTargetClient({});
+    const delayMs = runOptions.delay ?? defaultWriteDelayMs;
+    if (args.write) {
+      console.log(
+        delayMs > 0
+          ? `Pause zwischen zwei Schreibzugriffen: ${delayMs} ms`
+          : "Pause zwischen zwei Schreibzugriffen: aus (--delay 0)",
+      );
+    }
+    const target = mailboxTargetClient({ delayMs });
 
     const report = await runMigration({
       source,
