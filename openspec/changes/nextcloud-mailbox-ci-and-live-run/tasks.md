@@ -18,6 +18,10 @@
 - [x] 3.2 Trockenlauf mit Bericht starten (`--report dry-run-report.json`). Prüfen: Lauf endet ohne Fehler, Bericht nennt je Kollektion die Anzahl der Objekte.
 - [ ] 3.3 Zahlen aus dem Trockenlauf gegen die Erwartung des Nutzers abgleichen und die Zielzuordnung je Kalender und Adressbuch prüfen. Prüfen: Nutzer bestätigt die Zuordnung, oder die Auswahl wird per `--calendars`/`--addressbooks` eingeschränkt und der Trockenlauf wiederholt.
 
+- [x] 3.4 Zielkollektionen in mailbox.org anlegen (Kalender `Personal`, `Personal (katja)`, Adressbuch `Kontakte (katja)`). Prüfen: `fetchCalendars` und `fetchAddressBooks` auf der Zielseite nennen sie.
+- [ ] 3.5 CLI-Optionen `--skip <name>` und `--map <quelle>=<ziel>` implementieren, samt Tests für Ausschluss, Vorrang der Zuordnung und Abbruch bei fehlendem Ziel. Prüfen: `npm test` grün, neue Tests decken beide Optionen ab.
+- [ ] 3.6 Trockenlauf mit Ausschlüssen und Zuordnungen wiederholen. Prüfen: Bericht zeigt `Personal` → `Personal`, `Personal (katja)` → `Personal (katja)`, `Contacts` → `Kontakte`, `Contacts (katja)` → `Kontakte (katja)`, und die virtuellen Sammlungen fehlen.
+
 ## 4. Übertragung durchführen
 
 - [ ] 4.1 Nach ausdrücklicher Freigabe den Lauf mit `--write --report migration-report.json` ausführen. Prüfen: Bericht liegt vor, Zahlen entsprechen dem Trockenlauf abzüglich der bereits vorhandenen Objekte.

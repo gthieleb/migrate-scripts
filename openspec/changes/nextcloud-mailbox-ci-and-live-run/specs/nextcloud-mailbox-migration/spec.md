@@ -61,6 +61,29 @@ Das Werkzeug MUST die Übertragung auf ausdrücklich genannte Kalender (`--calen
 - **WHEN** das Werkzeug mit `--calendars "Persönlich"` gestartet wird
 - **THEN** werden nur Objekte aus diesem Kalender bearbeitet
 
+### Requirement: Ausschluss von Quellkollektionen
+
+Das Werkzeug MUST einzelne Quellkollektionen per Namen ausschließen können (`--skip <name>`, mehrfach angebbar, ohne Beachtung der Groß- und Kleinschreibung). Ausgeschlossene Kollektionen MUST im Bericht als ausgelassen erscheinen und dürfen kein Objekt übertragen.
+
+#### Scenario: Virtueller Quellkalender wird ausgeschlossen
+
+- **WHEN** das Werkzeug mit `--skip "Contact birthdays"` läuft
+- **THEN** werden dessen Objekte nicht geladen und nicht übertragen, und der Bericht nennt die Kollektion als ausgelassen
+
+### Requirement: Ausdrückliche Zuordnung von Kollektionen
+
+Das Werkzeug MUST eine Zuordnung Quelle zu Ziel per Namen annehmen können (`--map <quelle>=<ziel>`, mehrfach angebbar, ohne Beachtung der Groß- und Kleinschreibung). Eine ausdrückliche Zuordnung MUST Vorrang vor der Zuordnung über gleiche Namen und vor der Ersatzzuordnung haben. Existiert das genannte Ziel nicht, MUST das Werkzeug mit einer verständlichen Meldung abbrechen, bevor Objekte übertragen werden.
+
+#### Scenario: Abweichende Namen werden verbunden
+
+- **WHEN** das Werkzeug mit `--map "Contacts=Kontakte"` läuft
+- **THEN** landen die Objekte des Quelladressbuchs Contacts im Zieladressbuch Kontakte
+
+#### Scenario: Ziel der Zuordnung fehlt
+
+- **WHEN** die genannte Zielkollektion auf der Zielseite nicht existiert
+- **THEN** bricht das Werkzeug ab und überträgt nichts
+
 ### Requirement: Bericht als Datei
 
 Auf Anforderung (`--report <pfad>`) MUST das Werkzeug einen Bericht schreiben, der je Kollektion die Anzahl übertragener, übersprungener und fehlgeschlagener Objekte enthält.
