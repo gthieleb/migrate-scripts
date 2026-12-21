@@ -25,12 +25,17 @@
 - [ ] 4.3 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene und übersprungene Mengen, aufgetretene Besonderheiten). Prüfen: Abschnitt vorhanden und mit den Zahlen aus `migration-report.json` konsistent.
 - [ ] 4.4 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
 
-## 5. Abschluss
+## 5. Vorprüfung vor dem Commit
 
-- [ ] 5.1 `openspec validate nextcloud-mailbox-ci-and-live-run --strict` und `npx tsc --noEmit` und `npm test` ausführen. Prüfen: alle drei ohne Fehler.
-- [ ] 5.2 Ergebnisse committen und pushen, Pipeline erneut beobachten. Prüfen: Pipeline grün, Arbeitsbaum ohne ungewollte Dateien.
+- [ ] 5.1 `.pre-commit-config.yaml` mit `gitleaks` und den Basisprüfungen aus `pre-commit-hooks` anlegen und sinnvolle Ausschlüsse für `node_modules/` und Berichtsdateien eintragen. Prüfen: `pre-commit run --all-files` endet ohne Befund.
+- [ ] 5.2 `pre-commit` per `uv` in `~/.venv` bereitstellen und im Repository aktivieren (`pre-commit install`). Prüfen: `.git/hooks/pre-commit` existiert, ein normaler Commit läuft durch die Hooks.
+- [ ] 5.3 Gegenprobe für den Geheimnisschutz: eine Wegwerfdatei mit einem erkennbaren Testschlüssel anlegen, `pre-commit run --files` darauf anwenden, Blockade beobachten und die Datei wieder löschen. Prüfen: der Hook blockiert, nach dem Löschen ist der Arbeitsbaum sauber.
+
+## 6. Abschluss
+
+- [ ] 6.1 `openspec validate nextcloud-mailbox-ci-and-live-run --strict` und `npx tsc --noEmit` und `npm test` ausführen. Prüfen: alle drei ohne Fehler.
+- [ ] 6.2 Ergebnisse committen und pushen, Pipeline erneut beobachten. Prüfen: Pipeline grün, Arbeitsbaum ohne ungewollte Dateien.
 
 ## Workflow follow-up
 
 - Archivieren des Changes erst nach Abschluss aller Aufgaben, mit `openspec archive`.
-- Offene Frage aus `design.md`: ob `pre-commit` in diesem Repository eingeführt wird. Nicht Teil dieses Changes.

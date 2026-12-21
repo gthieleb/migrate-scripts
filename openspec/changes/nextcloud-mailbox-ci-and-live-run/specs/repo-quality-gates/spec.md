@@ -29,6 +29,20 @@ Der Hauptordner MUST Skripte bereitstellen, die Testlauf und Codeprüfung ohne K
 - **WHEN** `npm run check` im Hauptordner ausgeführt wird
 - **THEN** werden Formatierung und statische Analyse über den gesamten Quelltext ausgeführt
 
+### Requirement: Lokale Vorprüfung vor jedem Commit
+
+Jeder Commit MUST vor dem Anlegen durch lokale Hooks geprüft werden. Die Prüfung MUST mindestens auf Geheimnisse, Konfliktmarker, große Dateien und private Schlüssel achten. Ein Fund MUST den Commit blockieren.
+
+#### Scenario: Geheimnis in einer Datei
+
+- **WHEN** eine Datei mit einem erkennbaren Zugangsschlüssel committed werden soll
+- **THEN** bricht der Commit mit einer Meldung ab und die Datei bleibt uncommitted
+
+#### Scenario: Unauffällige Änderung
+
+- **WHEN** nur Quelltext ohne Geheimnisse, Konfliktmarker und ohne große Dateien committed wird
+- **THEN** laufen die Hooks durch und der Commit entsteht
+
 ### Requirement: Pipeline prüft Installation, Typen, Tests und Format
 
 Die Pipeline MUST bei Änderungen auf dem Hauptzweig und bei Pull Requests laufen. Sie MUST reproduzierbar installieren, die Testsuite ausführen, die Typprüfung durchführen und die Formatprüfung durchführen. Jeder fehlgeschlagene Schritt MUST die Pipeline fehlschlagen lassen.

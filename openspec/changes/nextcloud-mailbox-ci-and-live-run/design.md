@@ -72,9 +72,14 @@ und die Werte werden über einen Kanal eingesetzt, nicht im Gesprächsverlauf ge
 4. Nach Freigabe `--write` mit Bericht, Ergebnis gegen Trockenlauf abgleichen.
 5. Ergebnis in der README des Pakets dokumentieren.
 
+**6. `pre-commit` wird eingeführt, das Werkzeug liegt im festen Python-Umfeld.**
+Entschieden am 2026-12-21: die Hooks kommen in dieses Repository. Das Werkzeug wird per `uv` in das
+feste Umfeld `~/.venv` installiert, nicht als Systempaket. Damit gilt weiter: keine Installation in
+das Betriebssystem, und der Aufruf ist reproduzierbar. Hooks: `gitleaks` als Geheimnisschutz,
+dazu die Basisprüfungen aus `pre-commit-hooks` (Konfliktmarker, große Dateien, private Schlüssel,
+defektes YAML, fehlende Zeilenumbrüche). Ein eigenes Container-Image nur für Hooks wäre für dieses
+Repository unverhältnismäßig.
+
 ## Open Questions
 
-- Soll `pre-commit` in diesem Repository eingeführt werden? Die globale Regel verlangt es, die
-  Regel gegen Installationen auf dem Rechner verbietet eine lokale Installation und will Werkzeuge
-  in einem Container. Für dieses kleine Repository wäre ein Container-Image nur für Hooks
-  unverhältnismäßig. Entscheidung steht aus, sie blockiert die übrigen Aufgaben nicht.
+Keine offenen Fragen.
