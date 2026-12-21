@@ -1,3 +1,4 @@
+import { MigrationConfigError } from "./env.js";
 import type { MailboxTargetClient } from "./mailboxTarget.js";
 import type { NextcloudSourceClient } from "./nextcloudSource.js";
 import type {
@@ -10,36 +11,76 @@ import type {
 
 export type { MailboxTargetClient, NextcloudSourceClient };
 
+/** Explicit `--map quelle=ziel` entry. Names are compared case-insensitively. */
+export interface CollectionMappingEntry {
+  readonly source: string;
+  readonly target: string;
+}
+
 export interface RunMigrationOptions {
   readonly source: NextcloudSourceClient;
   readonly target: MailboxTargetClient;
   readonly dryRun: boolean;
   readonly calendars?: readonly string[];
   readonly addressbooks?: readonly string[];
+  readonly skip?: readonly string[];
+  readonly mapping?: ReadonlyArray<CollectionMappingEntry>;
   readonly log?: (message: string) => void;
 }
 
 const normalizeName = (name: string): string => name.trim().toLowerCase().replace(/\s+/g, " ");
 
+const kindLabel = (kind: "calendar" | "addressbook"): string =>
+  kind === "calendar" ? "Kalender" : "Adressbuch";
+
 /**
- * Maps source collections to target collections by normalized display name.
- * Fallback: first target collection of the same kind (documented behavior,
- * surfaced in the report via source/target names).
+ * Maps source collections to target collections.
+ * Priority: explicit `--map` entry, then equal normalized name, then the first
+ * target collection of the same kind (documented fallback, surfaced in the
+ * report via source/target names).
+ * An explicit mapping whose target does not exist aborts with a
+ * MigrationConfigError before any object is transferred.
  */
 export const ensureMailboxCollections = (args: {
   readonly kind: "calendar" | "addressbook";
   readonly source: readonly DavCollection[];
   readonly target: readonly DavCollection[];
+  readonly mapping?: ReadonlyArray<CollectionMappingEntry>;
 }): Map<string, DavCollection> => {
+  const explicitBySource = new Map<string, DavCollection>();
+  const sourceNames = new Set(args.source.map((collection) => normalizeName(collection.name)));
+
+  for (const entry of args.mapping ?? []) {
+    const sourceName = entry.source.trim();
+    // Entries for collections of the other kind (calendar vs. addressbook)
+    // are validated by that kind's call, not here.
+    if (!sourceNames.has(normalizeName(sourceName))) continue;
+    const targetName = entry.target.trim();
+    const explicitTarget = args.target.find(
+      (candidate) => normalizeName(candidate.name) === normalizeName(targetName),
+    );
+    if (!explicitTarget) {
+      const available =
+        args.target.map((candidate) => `"${candidate.name}"`).join(", ") || "(keine)";
+      throw new MigrationConfigError(
+        `Ziel-${kindLabel(args.kind)} "${targetName}" aus --map "${sourceName}=${targetName}" existiert nicht. Vorhanden: ${available}`,
+      );
+    }
+    explicitBySource.set(normalizeName(sourceName), explicitTarget);
+  }
+
   const mapping = new Map<string, DavCollection>();
   const fallback = args.target[0];
   if (!fallback) {
     return mapping;
   }
   for (const sourceCollection of args.source) {
-    const match = args.target.find(
-      (candidate) => normalizeName(candidate.name) === normalizeName(sourceCollection.name),
-    );
+    const explicit = explicitBySource.get(normalizeName(sourceCollection.name));
+    const match =
+      explicit ??
+      args.target.find(
+        (candidate) => normalizeName(candidate.name) === normalizeName(sourceCollection.name),
+      );
     const resolved = match ?? fallback;
     // Store both the original and a normalized key so callers can look
     // the target up with either the exact source name or any casing.
@@ -55,6 +96,11 @@ const matchesFilter = (name: string, filter: readonly string[] | undefined): boo
   return normalized.includes(normalizeName(name));
 };
 
+const isSkipped = (name: string, skip: readonly string[] | undefined): boolean => {
+  if (!skip || skip.length === 0) return false;
+  return skip.map(normalizeName).includes(normalizeName(name));
+};
+
 const emptyCollectionReport = (
   kind: CollectionReport["kind"],
   source: string,
@@ -68,6 +114,14 @@ const emptyCollectionReport = (
   skippedExisting: 0,
   failed: 0,
   errors: [],
+});
+
+const skippedCollectionReport = (
+  collection: DavCollection,
+  target: DavCollection | undefined,
+): CollectionReport => ({
+  ...emptyCollectionReport(collection.kind, collection.name, target?.name ?? ""),
+  skippedByFilter: true,
 });
 
 const countOutcome = (report: CollectionReport, outcome: PutOutcome, detail: string): void => {
@@ -151,30 +205,66 @@ export const runMigration = async (options: RunMigrationOptions): Promise<Migrat
 
   const calendarFilter = options.calendars;
   const addressbookFilter = options.addressbooks;
+  const skipFilter = options.skip;
+  const explicitMapping = options.mapping;
 
-  const selectedCalendars = sourceCalendars.filter((cal) =>
-    matchesFilter(cal.name, calendarFilter),
-  );
-  const selectedBooks = sourceBooks.filter((book) => matchesFilter(book.name, addressbookFilter));
+  const selectedCalendars: DavCollection[] = [];
+  const skippedCalendars: DavCollection[] = [];
+  for (const calendar of sourceCalendars) {
+    if (isSkipped(calendar.name, skipFilter)) {
+      skippedCalendars.push(calendar);
+    } else if (matchesFilter(calendar.name, calendarFilter)) {
+      selectedCalendars.push(calendar);
+    }
+  }
 
+  const selectedBooks: DavCollection[] = [];
+  const skippedBooks: DavCollection[] = [];
+  for (const book of sourceBooks) {
+    if (isSkipped(book.name, skipFilter)) {
+      skippedBooks.push(book);
+    } else if (matchesFilter(book.name, addressbookFilter)) {
+      selectedBooks.push(book);
+    }
+  }
+
+  // Explicit mappings are validated here (before the first fetch/write), so a
+  // missing target aborts the run even in dry-run mode.
   const calendarMapping = ensureMailboxCollections({
     kind: "calendar",
-    source: selectedCalendars,
+    source: sourceCalendars,
     target: targetCalendars,
+    ...(explicitMapping ? { mapping: explicitMapping } : {}),
   });
   const addressbookMapping = ensureMailboxCollections({
     kind: "addressbook",
-    source: selectedBooks,
+    source: sourceBooks,
     target: targetBooks,
+    ...(explicitMapping ? { mapping: explicitMapping } : {}),
   });
 
   log(
     `Kalender: ${selectedCalendars.length} Quell-Kollektionen, Adressbücher: ${selectedBooks.length} Quell-Kollektionen (dryRun=${dryRun ? "ja" : "nein"})`,
   );
+  if (skipFilter && skipFilter.length > 0) {
+    log(
+      `Per --skip ausgelassen: ${skippedCalendars.length} Kalender, ${skippedBooks.length} Adressbücher`,
+    );
+  }
 
   const collections: CollectionReport[] = [];
 
-  for (const sourceCollection of selectedCalendars) {
+  for (const sourceCollection of sourceCalendars) {
+    if (isSkipped(sourceCollection.name, skipFilter)) {
+      log(`Kalender "${sourceCollection.name}" per --skip ausgelassen`);
+      collections.push(
+        skippedCollectionReport(sourceCollection, calendarMapping.get(sourceCollection.name)),
+      );
+      continue;
+    }
+    if (!matchesFilter(sourceCollection.name, calendarFilter)) {
+      continue;
+    }
     const targetCollection = calendarMapping.get(sourceCollection.name);
     if (!targetCollection) {
       log(`Kein Ziel-Kalender für "${sourceCollection.name}" — übersprungen`);
@@ -192,7 +282,17 @@ export const runMigration = async (options: RunMigrationOptions): Promise<Migrat
     );
   }
 
-  for (const sourceCollection of selectedBooks) {
+  for (const sourceCollection of sourceBooks) {
+    if (isSkipped(sourceCollection.name, skipFilter)) {
+      log(`Adressbuch "${sourceCollection.name}" per --skip ausgelassen`);
+      collections.push(
+        skippedCollectionReport(sourceCollection, addressbookMapping.get(sourceCollection.name)),
+      );
+      continue;
+    }
+    if (!matchesFilter(sourceCollection.name, addressbookFilter)) {
+      continue;
+    }
     const targetCollection = addressbookMapping.get(sourceCollection.name);
     if (!targetCollection) {
       log(`Kein Ziel-Adressbuch für "${sourceCollection.name}" — übersprungen`);

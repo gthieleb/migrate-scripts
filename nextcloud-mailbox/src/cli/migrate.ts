@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import {
   createNodePrompt,
   MigrationConfigError,
@@ -8,25 +9,61 @@ import {
 } from "../services/migration/env.js";
 import { mailboxTargetClient } from "../services/migration/mailboxTarget.js";
 import { nextcloudSourceClient } from "../services/migration/nextcloudSource.js";
-import { runMigration } from "../services/migration/runner.js";
+import { type CollectionMappingEntry, runMigration } from "../services/migration/runner.js";
 import type { MigrationReport } from "../services/migration/types.js";
 import { checkDavEndpoint } from "./connectionCheck.js";
 
-interface CliArgs {
+export interface CliArgs {
   readonly write: boolean;
   readonly calendars?: string[];
   readonly addressbooks?: string[];
+  readonly skip?: string[];
+  readonly mapping?: CollectionMappingEntry[];
   readonly report?: string;
 }
 
-const parseArgs = (argv: readonly string[]): CliArgs => {
+/** Splits a comma separated CLI value and drops empty segments. */
+const parseList = (value: string): string[] =>
+  value
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+
+/** Parses one `<quelle>=<ziel>` pair of `--map`. */
+export const parseMappingEntry = (raw: string): CollectionMappingEntry => {
+  const separator = raw.indexOf("=");
+  if (separator < 0) {
+    throw new MigrationConfigError(
+      `Ungültige Zuordnung: "${raw}" — erwartet wird <quelle>=<ziel>, z.B. --map "Contacts=Kontakte"`,
+    );
+  }
+  const source = raw.slice(0, separator).trim();
+  const target = raw.slice(separator + 1).trim();
+  if (source.length === 0 || target.length === 0) {
+    throw new MigrationConfigError(
+      `Ungültige Zuordnung: "${raw}" — Quelle und Ziel müssen beide gesetzt sein`,
+    );
+  }
+  return { source, target };
+};
+
+export const parseArgs = (argv: readonly string[]): CliArgs => {
   const args: {
     write: boolean;
     calendars?: string[];
     addressbooks?: string[];
+    skip?: string[];
+    mapping?: CollectionMappingEntry[];
     report?: string;
   } = {
     write: false,
+  };
+  const requireValue = (option: string, index: number): string => {
+    const value = argv[index];
+    if (value === undefined || value.trim().length === 0) {
+      throw new MigrationConfigError(`Fehlender Wert für ${option}`);
+    }
+    return value;
   };
   let index = 0;
   while (index < argv.length) {
@@ -36,11 +73,20 @@ const parseArgs = (argv: readonly string[]): CliArgs => {
     } else if (arg === "--calendars") {
       index += 1;
       const value = argv[index];
-      if (value) args.calendars = value.split(",").map((s) => s.trim());
+      if (value) args.calendars = parseList(value);
     } else if (arg === "--addressbooks") {
       index += 1;
       const value = argv[index];
-      if (value) args.addressbooks = value.split(",").map((s) => s.trim());
+      if (value) args.addressbooks = parseList(value);
+    } else if (arg === "--skip") {
+      index += 1;
+      const value = requireValue("--skip", index);
+      args.skip = [...(args.skip ?? []), ...parseList(value)];
+    } else if (arg === "--map") {
+      index += 1;
+      const value = requireValue("--map", index);
+      const entries = parseList(value).map(parseMappingEntry);
+      args.mapping = [...(args.mapping ?? []), ...entries];
     } else if (arg === "--report") {
       index += 1;
       const value = argv[index];
@@ -72,7 +118,14 @@ const printReport = (report: MigrationReport): void => {
       : "=== Migrations-Bericht ===",
   );
   for (const collection of report.collections) {
-    const label = `${collection.kind} "${collection.source}" -> "${collection.target}"`;
+    const targetSuffix = collection.target.length > 0 ? ` -> "${collection.target}"` : "";
+    const label = `${collection.kind} "${collection.source}"${targetSuffix}`;
+    if (collection.skippedByFilter) {
+      console.log(
+        `  ${label}: ausgelassen (Filter), ${collection.fetched} geladen, ${collection.created} erstellt, ${collection.skippedExisting} vorhanden, ${collection.failed} Fehler`,
+      );
+      continue;
+    }
     console.log(
       `  ${label}: ${collection.fetched} geladen, ${collection.created} erstellt, ${collection.skippedExisting} vorhanden, ${collection.failed} Fehler`,
     );
@@ -146,6 +199,8 @@ const main = async (): Promise<void> => {
       dryRun: !args.write,
       ...(args.calendars ? { calendars: args.calendars } : {}),
       ...(args.addressbooks ? { addressbooks: args.addressbooks } : {}),
+      ...(args.skip ? { skip: args.skip } : {}),
+      ...(args.mapping ? { mapping: args.mapping } : {}),
       log: (message) => console.log(message),
     });
 
@@ -177,4 +232,12 @@ const cli = async (): Promise<void> => {
   }
 };
 
-void cli();
+/** True only when this file is the process entry point (not when imported by tests). */
+const isDirectRun = (): boolean => {
+  const entry = process.argv[1];
+  return entry !== undefined && import.meta.url === pathToFileURL(entry).href;
+};
+
+if (isDirectRun()) {
+  void cli();
+}

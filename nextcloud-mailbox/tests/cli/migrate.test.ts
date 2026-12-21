@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { parseArgs } from "../../src/cli/migrate.js";
+import { MigrationConfigError } from "../../src/services/migration/env.js";
+
+describe("parseArgs", () => {
+  it("uses dry run by default", () => {
+    const args = parseArgs([]);
+    expect(args.write).toBe(false);
+    expect(args.calendars).toBeUndefined();
+    expect(args.addressbooks).toBeUndefined();
+    expect(args.skip).toBeUndefined();
+    expect(args.mapping).toBeUndefined();
+    expect(args.report).toBeUndefined();
+  });
+
+  it("parses a single --skip value", () => {
+    const args = parseArgs(["--skip", "Contact birthdays"]);
+    expect(args.skip).toEqual(["Contact birthdays"]);
+  });
+
+  it("collects repeated --skip values", () => {
+    const args = parseArgs(["--skip", "Contact birthdays", "--skip", "Aufgaben"]);
+    expect(args.skip).toEqual(["Contact birthdays", "Aufgaben"]);
+  });
+
+  it("splits a comma separated --skip list", () => {
+    const args = parseArgs(["--skip", "Contact birthdays, Aufgaben ,Journal"]);
+    expect(args.skip).toEqual(["Contact birthdays", "Aufgaben", "Journal"]);
+  });
+
+  it("combines repeated and comma separated --skip values", () => {
+    const args = parseArgs(["--skip", "A,B", "--skip", "C"]);
+    expect(args.skip).toEqual(["A", "B", "C"]);
+  });
+
+  it("parses a single --map value", () => {
+    const args = parseArgs(["--map", "Contacts=Kontakte"]);
+    expect(args.mapping).toEqual([{ source: "Contacts", target: "Kontakte" }]);
+  });
+
+  it("collects repeated --map values", () => {
+    const args = parseArgs([
+      "--map",
+      "Contacts=Kontakte",
+      "--map",
+      "Contacts (katja)=Kontakte (katja)",
+    ]);
+    expect(args.mapping).toEqual([
+      { source: "Contacts", target: "Kontakte" },
+      { source: "Contacts (katja)", target: "Kontakte (katja)" },
+    ]);
+  });
+
+  it("splits a comma separated --map list", () => {
+    const args = parseArgs(["--map", "Contacts=Kontakte, Personal=Personal"]);
+    expect(args.mapping).toEqual([
+      { source: "Contacts", target: "Kontakte" },
+      { source: "Personal", target: "Personal" },
+    ]);
+  });
+
+  it("trims surrounding whitespace of --map names", () => {
+    const args = parseArgs(["--map", "  Contacts = Kontakte  "]);
+    expect(args.mapping).toEqual([{ source: "Contacts", target: "Kontakte" }]);
+  });
+
+  it("rejects --map without equals sign", () => {
+    expect(() => parseArgs(["--map", "Contacts"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--map", "Contacts"])).toThrow(/<quelle>=<ziel>/);
+  });
+
+  it("rejects --map with an empty source or target", () => {
+    expect(() => parseArgs(["--map", "=Kontakte"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--map", "Contacts="])).toThrow(MigrationConfigError);
+  });
+
+  it("rejects --skip without a value", () => {
+    expect(() => parseArgs(["--skip"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--skip"])).toThrow(/Fehlender Wert für --skip/);
+  });
+
+  it("rejects --map without a value", () => {
+    expect(() => parseArgs(["--map"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--map"])).toThrow(/Fehlender Wert für --map/);
+  });
+
+  it("keeps the existing options next to skip and map", () => {
+    const args = parseArgs([
+      "--write",
+      "--calendars",
+      "Personal, Arbeit",
+      "--addressbooks",
+      "Kontakte",
+      "--skip",
+      "Contact birthdays",
+      "--map",
+      "Contacts=Kontakte",
+      "--report",
+      "bericht.json",
+    ]);
+    expect(args.write).toBe(true);
+    expect(args.calendars).toEqual(["Personal", "Arbeit"]);
+    expect(args.addressbooks).toEqual(["Kontakte"]);
+    expect(args.skip).toEqual(["Contact birthdays"]);
+    expect(args.mapping).toEqual([{ source: "Contacts", target: "Kontakte" }]);
+    expect(args.report).toBe("bericht.json");
+  });
+
+  it("still rejects unknown arguments", () => {
+    expect(() => parseArgs(["--nope"])).toThrow(MigrationConfigError);
+  });
+});
