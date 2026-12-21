@@ -29,6 +29,17 @@ Das Skript wechselt selbst in sein Verzeichnis, reicht zusätzliche Argumente wi
 
 Zwischen zwei Schreibzugriffen liegt eine Pause gegen die Ratenbegrenzung von mailbox.org. Sie steht als `delay` in der Konfigurationsdatei (Millisekunden, Standard 100, `0` schaltet sie ab) und lässt sich mit `--delay <ms>` übersteuern. Lesen wartet nie, und abgelehnte Schreibzugriffe (HTTP 429 und 500 bis 599) werden bis zu fünfmal wiederholt.
 
+### Export als Datei
+
+Statt jedes Objekt einzeln zu übertragen, kann das Werkzeug die Quellkollektionen in Dateien schreiben, die die Zielseite über ihren Import einliest. In diesem Modus wird ausschließlich die Quelle gelesen, die Zielseite bleibt unberührt:
+
+```bash
+./nextcloud-mailbox/migrate.py --export export-2025
+./nextcloud-mailbox/migrate.py --export export-2025 --since 2025-10-01
+```
+
+`--export <verzeichnis>` schreibt je Kalender eine `.ics` und je Adressbuch eine `.vcf`, benannt nach der Kollektion. `--since <YYYY-MM-DD>` behält nur Termine, die an diesem Tag oder danach beginnen, an diesem Tag oder danach wiederkehren oder als Einzelvorkommen dort liegen. `--export` und `--write` schließen sich aus. Jede Datei wird vor dem Ablegen wieder eingelesen und auf die erwartete Objektzahl geprüft. Details: [README des Pakets](./nextcloud-mailbox/README.md).
+
 ## Prüfungen
 
 Alle Kommandos laufen im Hauptordner:

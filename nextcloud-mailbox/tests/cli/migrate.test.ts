@@ -145,6 +145,73 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["--delay", "1e3"])).toThrow(/Ungültiger Wert/);
   });
 
+  it("parses --export as a directory", () => {
+    const args = parseArgs(["--export", "export-2025"]);
+    expect(args.exportDir).toBe("export-2025");
+    expect(args.write).toBe(false);
+    expect(args.since).toBeUndefined();
+  });
+
+  it("rejects --export without a value", () => {
+    expect(() => parseArgs(["--export"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--export"])).toThrow(/Fehlender Wert für --export/);
+  });
+
+  it("rejects --export together with --write", () => {
+    expect(() => parseArgs(["--write", "--export", "out"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--export", "out", "--write"])).toThrow(/schließen sich aus/);
+  });
+
+  it("parses --since as a date", () => {
+    const args = parseArgs(["--export", "out", "--since", "2025-10-01"]);
+    expect(args.since).toEqual({ year: 2025, month: 10, day: 1 });
+  });
+
+  it("rejects --since without a value", () => {
+    expect(() => parseArgs(["--export", "out", "--since"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--export", "out", "--since"])).toThrow(/Fehlender Wert für --since/);
+  });
+
+  it("rejects an unusable --since date", () => {
+    expect(() => parseArgs(["--export", "out", "--since", "01.10.2025"])).toThrow(
+      /Ungültiger Wert für --since/,
+    );
+    expect(() => parseArgs(["--export", "out", "--since", "2025-02-30"])).toThrow(
+      MigrationConfigError,
+    );
+  });
+
+  it("rejects --since without --export", () => {
+    expect(() => parseArgs(["--since", "2025-10-01"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--since", "2025-10-01"])).toThrow(/nur zusammen mit --export/);
+  });
+
+  it("keeps the collection filters next to --export and --since", () => {
+    const args = parseArgs([
+      "--export",
+      "out",
+      "--since",
+      "2025-10-01",
+      "--calendars",
+      "Personal, Arbeit",
+      "--addressbooks",
+      "Kontakte",
+      "--skip",
+      "Contact birthdays",
+      "--map",
+      "Contacts=Kontakte",
+      "--config",
+      "run.json",
+    ]);
+    expect(args.exportDir).toBe("out");
+    expect(args.since).toEqual({ year: 2025, month: 10, day: 1 });
+    expect(args.calendars).toEqual(["Personal", "Arbeit"]);
+    expect(args.addressbooks).toEqual(["Kontakte"]);
+    expect(args.skip).toEqual(["Contact birthdays"]);
+    expect(args.mapping).toEqual([{ source: "Contacts", target: "Kontakte" }]);
+    expect(args.config).toBe("run.json");
+  });
+
   it("keeps --config next to the CLI overrides", () => {
     const args = parseArgs([
       "--config",

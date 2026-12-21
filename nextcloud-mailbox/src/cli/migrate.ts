@@ -1,4 +1,8 @@
 import { pathToFileURL } from "node:url";
+import { ExportError } from "../services/export/errors.js";
+import { runExport } from "../services/export/runExport.js";
+import { formatSinceDate, parseSinceDate, type SinceDate } from "../services/export/since.js";
+import type { ExportReport } from "../services/export/types.js";
 import {
   createNodePrompt,
   MigrationConfigError,
@@ -16,6 +20,10 @@ import { checkDavEndpoint } from "./connectionCheck.js";
 
 export interface CliArgs {
   readonly write: boolean;
+  /** Directory from `--export`: write files instead of contacting the target. */
+  readonly exportDir?: string;
+  /** Cut from `--since`: only export calendar events from this day on. */
+  readonly since?: SinceDate;
   readonly calendars?: string[];
   readonly addressbooks?: string[];
   readonly skip?: string[];
@@ -64,6 +72,8 @@ export const parseMappingEntry = (raw: string): CollectionMappingEntry => {
 export const parseArgs = (argv: readonly string[]): CliArgs => {
   const args: {
     write: boolean;
+    exportDir?: string;
+    since?: SinceDate;
     calendars?: string[];
     addressbooks?: string[];
     skip?: string[];
@@ -86,6 +96,12 @@ export const parseArgs = (argv: readonly string[]): CliArgs => {
     const arg = argv[index];
     if (arg === "--write") {
       args.write = true;
+    } else if (arg === "--export") {
+      index += 1;
+      args.exportDir = requireValue("--export", index);
+    } else if (arg === "--since") {
+      index += 1;
+      args.since = parseSinceDate(requireValue("--since", index));
     } else if (arg === "--calendars") {
       index += 1;
       const value = argv[index];
@@ -117,6 +133,16 @@ export const parseArgs = (argv: readonly string[]): CliArgs => {
       throw new MigrationConfigError(`Unbekanntes Argument: ${arg ?? "(leer)"}`);
     }
     index += 1;
+  }
+  if (args.exportDir && args.write) {
+    throw new MigrationConfigError(
+      "--export und --write schließen sich aus: --export liest nur die Quelle und schreibt Dateien, --write überträgt zur Zielseite",
+    );
+  }
+  if (args.since && !args.exportDir) {
+    throw new MigrationConfigError(
+      "--since gilt nur zusammen mit --export <verzeichnis> — beim Übertragen filtert es nicht",
+    );
   }
   return args;
 };
@@ -163,9 +189,23 @@ const printReport = (report: MigrationReport): void => {
   }
 };
 
-const writeReportFile = async (report: MigrationReport, path: string): Promise<void> => {
+const printExportReport = (report: ExportReport): void => {
+  console.log("");
+  console.log("=== Export-Bericht (Dateien geschrieben, Ziel nicht berührt) ===");
+  for (const collection of report.collections) {
+    const label = collection.kind === "calendar" ? "Kalender" : "Adressbuch";
+    console.log(
+      `  ${label} "${collection.source}": ${collection.file}, ${collection.read} gelesen, ${collection.kept} behalten, ${collection.written} geschrieben`,
+    );
+  }
+  console.log(
+    `  Gesamt: ${report.collections.length} Kollektionen, ${report.totals.read} gelesen, ${report.totals.kept} behalten, ${report.totals.written} geschrieben`,
+  );
+};
+
+const writeJsonFile = async (value: unknown, path: string): Promise<void> => {
   const { writeFile } = await import("node:fs/promises");
-  await writeFile(path, JSON.stringify(report, null, 2), "utf8");
+  await writeFile(path, JSON.stringify(value, null, 2), "utf8");
   console.log(`Bericht geschrieben: ${path}`);
 };
 
@@ -203,6 +243,48 @@ const main = async (): Promise<void> => {
   const prompt: PromptFn & { close: () => void } = createNodePrompt();
   try {
     const nc = await resolveNextcloudCredentials({ env: readEnv(), prompt });
+
+    if (args.exportDir) {
+      console.log(`Nextcloud: ${nc.url} (User: ${nc.user})`);
+      console.log("Export-Modus: nur Quelle lesen, keine Verbindung zur Zielseite");
+      console.log("Verbindungstest:");
+      const ncCheck = await checkDavEndpoint(`${nc.url}/remote.php/dav/`, { auth: nc });
+      printCheck(`Nextcloud (${nc.url})`, ncCheck);
+      if (!ncCheck.ok) {
+        console.error("\nVerbindungstest fehlgeschlagen — Abbruch.");
+        process.exitCode = 1;
+        return;
+      }
+      console.log(
+        args.since
+          ? `Zeitfilter: Termine ab ${formatSinceDate(args.since)}`
+          : "Zeitfilter: aus (alle Termine)",
+      );
+      if (runOptions.mapping && runOptions.mapping.length > 0) {
+        console.log("Hinweis: --map gilt nur beim Übertragen und hat beim Export keine Wirkung");
+      }
+
+      const exportSource = nextcloudSourceClient({
+        baseUrl: nc.url,
+        user: nc.user,
+        appPassword: nc.appPassword,
+      });
+      const exportReport = await runExport({
+        source: exportSource,
+        directory: args.exportDir,
+        ...(args.since ? { since: args.since } : {}),
+        ...(args.calendars ? { calendars: args.calendars } : {}),
+        ...(args.addressbooks ? { addressbooks: args.addressbooks } : {}),
+        ...(runOptions.skip ? { skip: runOptions.skip } : {}),
+        log: (message) => console.log(message),
+      });
+      printExportReport(exportReport);
+      if (runOptions.report) {
+        await writeJsonFile(exportReport, runOptions.report);
+      }
+      return;
+    }
+
     const mailbox = resolveMailboxCredentials(readEnv());
 
     console.log(`Nextcloud: ${nc.url} (User: ${nc.user})`);
@@ -244,7 +326,7 @@ const main = async (): Promise<void> => {
     printReport(report);
 
     if (runOptions.report) {
-      await writeReportFile(report, runOptions.report);
+      await writeJsonFile(report, runOptions.report);
     }
 
     if (report.totals.failed > 0) {
@@ -262,6 +344,8 @@ const cli = async (): Promise<void> => {
   } catch (error) {
     if (error instanceof MigrationConfigError) {
       console.error(`Konfigurationsfehler: ${error.message}`);
+    } else if (error instanceof ExportError) {
+      console.error(`Exportfehler: ${error.message}`);
     } else {
       console.error("Unerwarteter Fehler:", error);
     }
