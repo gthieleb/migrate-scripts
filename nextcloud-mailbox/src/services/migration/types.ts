@@ -29,6 +29,9 @@ export interface CollectionReport {
   skippedExisting: number;
   failed: number;
   errors: string[];
+  // Set when the collection was excluded by --skip. Such a collection is
+  // listed for transparency but never fetched or transferred.
+  skippedByFilter?: boolean;
 }
 
 export interface MigrationReport {
