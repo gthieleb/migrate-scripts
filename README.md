@@ -11,8 +11,17 @@ Jedes Unterverzeichnis ist ein eigenes npm-Workspace-Package mit eigenem CLI-Ein
 ## Setup
 
 ```bash
-npm install          # installiert alle Workspaces
-npm test -w nextcloud-mailbox
+npm ci               # installiert alle Workspaces aus package-lock.json
+```
+
+## Prüfungen
+
+Alle Kommandos laufen im Hauptordner:
+
+```bash
+npm test             # Tests des Workspace-Pakets (Weiterleitung an nextcloud-mailbox)
+npm run check        # Format- und Lint-Prüfung, verändert keine Dateien
+npx tsc --noEmit     # Typprüfung über den gesamten Quelltext
 ```
 
 ## Lizenz
