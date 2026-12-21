@@ -39,6 +39,7 @@ Die Einstellungen des Laufs stehen in [`migrate.config.json`](./migrate.config.j
 | `map` | feste Zuordnung Quelle → Ziel (je Eintrag `source` und `target`) |
 | `report` | Pfad des Berichts beim Schreiben (`migration-report.json`) |
 | `delay` | Pause zwischen zwei Schreibzugriffen in Millisekunden (Standard 100, `0` schaltet sie ab); Lesen wartet nie |
+| `createMissing` | `true` legt eine in `map` genannte, fehlende Zielkollektion an (Standard `false`: Abbruch) |
 
 Gestartet wird über das Skript, das selbst in sein Verzeichnis wechselt:
 
@@ -54,6 +55,10 @@ Gestartet wird über das Skript, das selbst in sein Verzeichnis wechselt:
 # Einzelne Angaben übersteuern die Konfigurationsdatei
 ./migrate.py --write --calendars "Persönlich,Arbeit" --addressbooks Kontakte
 ./migrate.py --skip "Contact birthdays" --map "Contacts=Kontakte"
+
+# Fehlende Zielkollektion anlegen statt abzubrechen (im Trockenlauf nur angekündigt)
+./migrate.py --create-missing --map "Personal (katja)=Personal"
+./migrate.py --write --create-missing
 
 # Pause zwischen Schreibzugriffen ändern: 250 ms, oder ganz aus
 ./migrate.py --write --delay 250
@@ -81,7 +86,7 @@ Die Dateien entstehen mit `ical.js`: gelesene Objekte werden geparst, die `VEVEN
 
 `--since` behält einen Termin, wenn `DTSTART` am Stichtag oder danach liegt, wenn er sich wiederholt (`RRULE`/`RDATE`) ohne `UNTIL` oder mit `UNTIL` am Stichtag oder danach, oder wenn sein `RECURRENCE-ID` am Stichtag oder danach liegt. Verglichen wird die Wanduhrzeit in der Zeitzone des Termins, nicht in UTC; bei ganztägigen Terminen das Datum.
 
-Zusätzliche Argumente wie `--skip`, `--map`, `--calendars`, `--addressbooks`, `--report` und `--delay` werden unverändert an das Werkzeug weitergereicht und haben Vorrang vor der Konfigurationsdatei. Der Exit-Code des Werkzeugs ist der Exit-Code des Skripts.
+Zusätzliche Argumente wie `--skip`, `--map`, `--create-missing`, `--calendars`, `--addressbooks`, `--report` und `--delay` werden unverändert an das Werkzeug weitergereicht und haben Vorrang vor der Konfigurationsdatei. Der Exit-Code des Werkzeugs ist der Exit-Code des Skripts.
 
 ### Verhalten
 
@@ -90,9 +95,9 @@ Zusätzliche Argumente wie `--skip`, `--map`, `--calendars`, `--addressbooks`, `
 | Verbindungstest | Vor der Migration: `OPTIONS` gegen NC `/remote.php/dav/`, mailbox.org `/caldav/` + `/carddav/` mit klaren Fehlerhinweisen bei 401 |
 | UID-Erhaltung | Objekte werden 1:1 als rohes iCal/vCard übertragen (RFC 4791/6352 PUT-Regeln) |
 | Duplikate | `If-None-Match: *` → HTTP 412 zählt als „bereits vorhanden“, wird übersprungen (kein Overwrite) |
-| Zielfindung | Mapping per Kalender-/Adressbuch-Name (case-insensitive); ohne Match Fallback auf die erste Ziel-Kollektion |
+| Zielfindung | Mapping per Kalender-/Adressbuch-Name (case-insensitive); ohne Match Fallback auf die erste Ziel-Kollektion; mit `--create-missing` wird ein in `--map` genanntes, fehlendes Ziel per `MKCALENDAR` (Kalender) beziehungsweise `MKCOL` mit Adresstyp (Adressbuch) angelegt, im Trockenlauf nur angekündigt |
 | Sonderkollektionen | `schedule-inbox/outbox`, „Geburtstage“ (virtuell), „Aufgaben“ werden auf mailbox.org-Seite übersprungen; OX-403 auf virtuelle Kollektionen zählt als „vorhanden“, nicht als Fehler |
-| Dateinamen | `<uid>.ics`/`<uid>.vcf` mit sanitierten Zeichen (UID bleibt im Objekt erhalten) |
+| Dateinamen | Ressourcenname ist die UID selbst plus `.ics`/`.vcf`; nur im Pfad unzulässige Zeichen (`/`, `?`, `#`, `%`, `\`, Steuerzeichen) werden prozentkodiert, `@`, `+`, `=`, `,`, Klammern und Umlaute bleiben unverändert (Open-Xchange verlangt UID = Dateiname) |
 | Skalierung | Sequenziell, ein PUT pro Objekt; zwischen zwei Schreibzugriffen liegt eine Pause (`--delay`/`delay`, Standard 100 ms, `0` = aus); Lesen wartet nie |
 | Ratenbegrenzung | HTTP 429 und 500–599 werden wiederholt: `Retry-After` der Antwort, sonst 1 s, 2 s, 4 s, 8 s; nach 5 Versuchen zählt das Objekt als Fehler, der Lauf geht weiter |
 | Fehlertext | Der Bericht nennt Statuscode und bis zu 200 Zeichen des Antworttexts, damit eine Ablehnung wie HTTP 400 erklärbar wird |

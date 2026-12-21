@@ -34,11 +34,23 @@ export interface CollectionReport {
   skippedByFilter?: boolean;
 }
 
+/**
+ * A target collection that had to be created (or, in a dry run, would be
+ * created). `created` is false in a dry run: nothing was sent to the target.
+ */
+export interface CollectionCreation {
+  readonly kind: DavKind;
+  readonly name: string;
+  readonly created: boolean;
+}
+
 export interface MigrationReport {
   readonly startedAt: string;
   readonly finishedAt: string;
   readonly dryRun: boolean;
   readonly collections: CollectionReport[];
+  // Target collections that were created (or, in a dry run, announced).
+  readonly creations: CollectionCreation[];
   readonly totals: {
     readonly fetched: number;
     created: number;

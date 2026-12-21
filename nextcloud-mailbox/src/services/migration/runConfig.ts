@@ -8,6 +8,7 @@ export interface RunConfig {
   readonly mapping?: ReadonlyArray<CollectionMappingEntry>;
   readonly report?: string;
   readonly delay?: number;
+  readonly createMissing?: boolean;
 }
 
 // The subset of CLI arguments that can override a config file entry.
@@ -16,9 +17,10 @@ export interface RunOptions {
   readonly mapping?: ReadonlyArray<CollectionMappingEntry>;
   readonly report?: string;
   readonly delay?: number;
+  readonly createMissing?: boolean;
 }
 
-const allowedKeys = ["skip", "map", "report", "delay"] as const;
+const allowedKeys = ["skip", "map", "report", "delay", "createMissing"] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -97,6 +99,15 @@ const parseDelay = (value: unknown, path: string): number => {
   return value;
 };
 
+const parseCreateMissing = (value: unknown, path: string): boolean => {
+  if (typeof value !== "boolean") {
+    throw new MigrationConfigError(
+      `Schlüssel "createMissing" in Konfigurationsdatei "${path}" muss true oder false sein`,
+    );
+  }
+  return value;
+};
+
 /**
  * Validates an already parsed JSON value against the `--config` schema.
  * Pure function: no filesystem access, so it is testable without temp files.
@@ -121,12 +132,15 @@ export const parseRunConfig = (value: unknown, path: string): RunConfig => {
   const mapping = value.map === undefined ? undefined : parseMapping(value.map, path);
   const report = value.report === undefined ? undefined : parseReport(value.report, path);
   const delay = value.delay === undefined ? undefined : parseDelay(value.delay, path);
+  const createMissing =
+    value.createMissing === undefined ? undefined : parseCreateMissing(value.createMissing, path);
 
   return {
     ...(skip ? { skip } : {}),
     ...(mapping ? { mapping } : {}),
     ...(report ? { report } : {}),
     ...(delay !== undefined ? { delay } : {}),
+    ...(createMissing !== undefined ? { createMissing } : {}),
   };
 };
 
@@ -169,10 +183,12 @@ export const resolveRunOptions = (cli: RunOptions, config: RunConfig): RunOption
   const mapping = cli.mapping ?? config.mapping;
   const report = cli.report ?? config.report;
   const delay = cli.delay ?? config.delay;
+  const createMissing = cli.createMissing ?? config.createMissing;
   return {
     ...(skip ? { skip } : {}),
     ...(mapping ? { mapping } : {}),
     ...(report ? { report } : {}),
     ...(delay !== undefined ? { delay } : {}),
+    ...(createMissing !== undefined ? { createMissing } : {}),
   };
 };

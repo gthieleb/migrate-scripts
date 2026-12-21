@@ -2,8 +2,10 @@ import { MigrationConfigError } from "./env.js";
 import type { MailboxTargetClient } from "./mailboxTarget.js";
 import type { NextcloudSourceClient } from "./nextcloudSource.js";
 import type {
+  CollectionCreation,
   CollectionReport,
   DavCollection,
+  DavKind,
   DavObject,
   MigrationReport,
   PutOutcome,
@@ -11,10 +13,32 @@ import type {
 
 export type { MailboxTargetClient, NextcloudSourceClient };
 
+/** The run reached the target but the target did not do what it was asked to. */
+export class MigrationRunError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "MigrationRunError";
+  }
+}
+
 /** Explicit `--map quelle=ziel` entry. Names are compared case-insensitively. */
 export interface CollectionMappingEntry {
   readonly source: string;
   readonly target: string;
+}
+
+/** A target collection that is missing and may be created (`--create-missing`). */
+export interface PlannedCreation {
+  readonly kind: DavKind;
+  /** Source collection that asked for this target. */
+  readonly source: string;
+  readonly name: string;
+}
+
+/** Result of matching source collections to target collections. */
+export interface MailboxCollectionPlan {
+  readonly mapping: Map<string, DavCollection>;
+  readonly creations: ReadonlyArray<PlannedCreation>;
 }
 
 export interface RunMigrationOptions {
@@ -25,6 +49,8 @@ export interface RunMigrationOptions {
   readonly addressbooks?: readonly string[];
   readonly skip?: readonly string[];
   readonly mapping?: ReadonlyArray<CollectionMappingEntry>;
+  /** Create a missing target collection instead of aborting. */
+  readonly createMissing?: boolean;
   readonly log?: (message: string) => void;
 }
 
@@ -34,61 +60,92 @@ const kindLabel = (kind: "calendar" | "addressbook"): string =>
   kind === "calendar" ? "Kalender" : "Adressbuch";
 
 /**
- * Maps source collections to target collections.
+ * Maps source collections to target collections and records which target
+ * collections are missing.
  * Priority: explicit `--map` entry, then equal normalized name, then the first
  * target collection of the same kind (documented fallback, surfaced in the
  * report via source/target names).
  * An explicit mapping whose target does not exist aborts with a
- * MigrationConfigError before any object is transferred.
+ * MigrationConfigError before any object is transferred, unless
+ * `createMissing` is set: then the mapping points at a placeholder
+ * (`url: ""`) and the name is listed in `creations`.
+ * The fallback to the first existing collection never creates anything; only
+ * a target side without any collection of that kind is created by source name.
  */
-export const ensureMailboxCollections = (args: {
-  readonly kind: "calendar" | "addressbook";
+export const planMailboxCollections = (args: {
+  readonly kind: DavKind;
   readonly source: readonly DavCollection[];
   readonly target: readonly DavCollection[];
   readonly mapping?: ReadonlyArray<CollectionMappingEntry>;
-}): Map<string, DavCollection> => {
+  readonly createMissing?: boolean;
+}): MailboxCollectionPlan => {
+  const createMissing = args.createMissing === true;
   const explicitBySource = new Map<string, DavCollection>();
   const sourceNames = new Set(args.source.map((collection) => normalizeName(collection.name)));
+  const placeholders = new Map<string, DavCollection>();
+  const creations: PlannedCreation[] = [];
 
-  for (const entry of args.mapping ?? []) {
-    const sourceName = entry.source.trim();
-    // Entries for collections of the other kind (calendar vs. addressbook)
-    // are validated by that kind's call, not here.
-    if (!sourceNames.has(normalizeName(sourceName))) continue;
-    const targetName = entry.target.trim();
-    const explicitTarget = args.target.find(
+  const resolveTarget = (sourceName: string, targetName: string): DavCollection => {
+    const existing = args.target.find(
       (candidate) => normalizeName(candidate.name) === normalizeName(targetName),
     );
-    if (!explicitTarget) {
+    if (existing) return existing;
+    if (!createMissing) {
       const available =
         args.target.map((candidate) => `"${candidate.name}"`).join(", ") || "(keine)";
       throw new MigrationConfigError(
         `Ziel-${kindLabel(args.kind)} "${targetName}" aus --map "${sourceName}=${targetName}" existiert nicht. Vorhanden: ${available}`,
       );
     }
-    explicitBySource.set(normalizeName(sourceName), explicitTarget);
+    // One placeholder per missing name, so two source collections that map to
+    // the same new target share it and it is announced and created only once.
+    const key = normalizeName(targetName);
+    const known = placeholders.get(key);
+    if (known) return known;
+    const placeholder: DavCollection = { kind: args.kind, name: targetName, url: "" };
+    placeholders.set(key, placeholder);
+    creations.push({ kind: args.kind, source: sourceName, name: targetName });
+    return placeholder;
+  };
+
+  for (const entry of args.mapping ?? []) {
+    const sourceName = entry.source.trim();
+    // Entries for collections of the other kind (calendar vs. addressbook)
+    // are validated by that kind's call, not here.
+    if (!sourceNames.has(normalizeName(sourceName))) continue;
+    explicitBySource.set(normalizeName(sourceName), resolveTarget(sourceName, entry.target.trim()));
   }
 
   const mapping = new Map<string, DavCollection>();
   const fallback = args.target[0];
-  if (!fallback) {
-    return mapping;
-  }
+  const createByName = createMissing && !fallback;
   for (const sourceCollection of args.source) {
-    const explicit = explicitBySource.get(normalizeName(sourceCollection.name));
-    const match =
+    const key = normalizeName(sourceCollection.name);
+    const explicit = explicitBySource.get(key);
+    const sameName = args.target.find((candidate) => normalizeName(candidate.name) === key);
+    const resolved =
       explicit ??
-      args.target.find(
-        (candidate) => normalizeName(candidate.name) === normalizeName(sourceCollection.name),
-      );
-    const resolved = match ?? fallback;
+      sameName ??
+      (createByName ? resolveTarget(sourceCollection.name, sourceCollection.name) : fallback);
+    if (!resolved) continue;
     // Store both the original and a normalized key so callers can look
     // the target up with either the exact source name or any casing.
     mapping.set(sourceCollection.name, resolved);
-    mapping.set(normalizeName(sourceCollection.name), resolved);
+    mapping.set(key, resolved);
   }
-  return mapping;
+  return { mapping, creations };
 };
+
+/**
+ * Mapping only, without creating anything. Kept for callers that need the
+ * plain name match and the abort-on-missing behaviour.
+ */
+export const ensureMailboxCollections = (args: {
+  readonly kind: DavKind;
+  readonly source: readonly DavCollection[];
+  readonly target: readonly DavCollection[];
+  readonly mapping?: ReadonlyArray<CollectionMappingEntry>;
+}): Map<string, DavCollection> => planMailboxCollections(args).mapping;
 
 const matchesFilter = (name: string, filter: readonly string[] | undefined): boolean => {
   if (!filter || filter.length === 0) return true;
@@ -230,18 +287,22 @@ export const runMigration = async (options: RunMigrationOptions): Promise<Migrat
 
   // Explicit mappings are validated here (before the first fetch/write), so a
   // missing target aborts the run even in dry-run mode.
-  const calendarMapping = ensureMailboxCollections({
+  const calendarPlan = planMailboxCollections({
     kind: "calendar",
     source: sourceCalendars,
     target: targetCalendars,
     ...(explicitMapping ? { mapping: explicitMapping } : {}),
+    ...(options.createMissing ? { createMissing: true } : {}),
   });
-  const addressbookMapping = ensureMailboxCollections({
+  const addressbookPlan = planMailboxCollections({
     kind: "addressbook",
     source: sourceBooks,
     target: targetBooks,
     ...(explicitMapping ? { mapping: explicitMapping } : {}),
+    ...(options.createMissing ? { createMissing: true } : {}),
   });
+  const calendarMapping = calendarPlan.mapping;
+  const addressbookMapping = addressbookPlan.mapping;
 
   log(
     `Kalender: ${selectedCalendars.length} Quell-Kollektionen, Adressbücher: ${selectedBooks.length} Quell-Kollektionen (dryRun=${dryRun ? "ja" : "nein"})`,
@@ -253,6 +314,74 @@ export const runMigration = async (options: RunMigrationOptions): Promise<Migrat
   }
 
   const collections: CollectionReport[] = [];
+  const creations: CollectionCreation[] = [];
+
+  // Only selected source collections may cause a new target collection; a
+  // skipped collection keeps the old "nothing is created" behaviour.
+  const selectedCalendarNames = new Set(selectedCalendars.map((c) => normalizeName(c.name)));
+  const selectedBookNames = new Set(selectedBooks.map((c) => normalizeName(c.name)));
+  const wantedCreations = (plan: MailboxCollectionPlan, selected: Set<string>) =>
+    plan.creations.filter((creation) => selected.has(normalizeName(creation.source)));
+
+  const applyCreations = async (
+    kind: DavKind,
+    requests: readonly PlannedCreation[],
+    mapping: Map<string, DavCollection>,
+  ): Promise<void> => {
+    if (requests.length === 0) return;
+    const label = kindLabel(kind);
+
+    if (dryRun) {
+      for (const request of requests) {
+        log(`würde anlegen: ${label} "${request.name}"`);
+        creations.push({ kind, name: request.name, created: false });
+      }
+      return;
+    }
+
+    for (const request of requests) {
+      const outcome = await target.createCollection(kind, request.name);
+      log(
+        outcome === "created"
+          ? `angelegt: ${label} "${request.name}"`
+          : `${label} "${request.name}" ist bereits vorhanden`,
+      );
+      creations.push({ kind, name: request.name, created: outcome === "created" });
+    }
+
+    // Read the collection list again and look the new collections up by name:
+    // a server that answered "ok" but did not really create anything must not
+    // end up as a silent success.
+    const refreshed =
+      kind === "calendar" ? await target.listCalendars() : await target.listAddressBooks();
+    for (const request of requests) {
+      const found = refreshed.find(
+        (candidate) => normalizeName(candidate.name) === normalizeName(request.name),
+      );
+      if (!found) {
+        throw new MigrationRunError(
+          `${label} "${request.name}" wurde angelegt, ist aber in der Kollektionsliste der Zielseite nicht zu finden`,
+        );
+      }
+      for (const [key, value] of mapping) {
+        // Placeholders are the only entries without a URL.
+        if (value.url === "" && normalizeName(value.name) === normalizeName(request.name)) {
+          mapping.set(key, found);
+        }
+      }
+    }
+  };
+
+  await applyCreations(
+    "calendar",
+    wantedCreations(calendarPlan, selectedCalendarNames),
+    calendarMapping,
+  );
+  await applyCreations(
+    "addressbook",
+    wantedCreations(addressbookPlan, selectedBookNames),
+    addressbookMapping,
+  );
 
   for (const sourceCollection of sourceCalendars) {
     if (isSkipped(sourceCollection.name, skipFilter)) {
@@ -325,6 +454,7 @@ export const runMigration = async (options: RunMigrationOptions): Promise<Migrat
     finishedAt: new Date().toISOString(),
     dryRun,
     collections,
+    creations,
     totals,
   };
 };

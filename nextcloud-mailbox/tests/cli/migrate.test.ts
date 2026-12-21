@@ -12,6 +12,26 @@ describe("parseArgs", () => {
     expect(args.mapping).toBeUndefined();
     expect(args.report).toBeUndefined();
     expect(args.delay).toBeUndefined();
+    expect(args.createMissing).toBeUndefined();
+  });
+
+  it("parses --create-missing as a boolean without a value", () => {
+    expect(parseArgs(["--create-missing"]).createMissing).toBe(true);
+    expect(parseArgs(["--write", "--create-missing"]).createMissing).toBe(true);
+  });
+
+  it("keeps --create-missing next to the other options", () => {
+    const args = parseArgs([
+      "--write",
+      "--create-missing",
+      "--map",
+      "Personal (katja)=Personal",
+      "--delay",
+      "50",
+    ]);
+    expect(args.createMissing).toBe(true);
+    expect(args.mapping).toEqual([{ source: "Personal (katja)", target: "Personal" }]);
+    expect(args.delay).toBe(50);
   });
 
   it("parses a single --skip value", () => {
