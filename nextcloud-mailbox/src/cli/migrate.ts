@@ -14,7 +14,11 @@ import {
 import { defaultWriteDelayMs, mailboxTargetClient } from "../services/migration/mailboxTarget.js";
 import { nextcloudSourceClient } from "../services/migration/nextcloudSource.js";
 import { loadRunConfig, resolveRunOptions } from "../services/migration/runConfig.js";
-import { type CollectionMappingEntry, runMigration } from "../services/migration/runner.js";
+import {
+  type CollectionMappingEntry,
+  MigrationRunError,
+  runMigration,
+} from "../services/migration/runner.js";
 import type { MigrationReport } from "../services/migration/types.js";
 import { checkDavEndpoint } from "./connectionCheck.js";
 
@@ -31,6 +35,8 @@ export interface CliArgs {
   readonly report?: string;
   readonly config?: string;
   readonly delay?: number;
+  /** `--create-missing`: create a missing target collection instead of aborting. */
+  readonly createMissing?: boolean;
 }
 
 /** Splits a comma separated CLI value and drops empty segments. */
@@ -81,6 +87,7 @@ export const parseArgs = (argv: readonly string[]): CliArgs => {
     report?: string;
     config?: string;
     delay?: number;
+    createMissing?: boolean;
   } = {
     write: false,
   };
@@ -129,6 +136,8 @@ export const parseArgs = (argv: readonly string[]): CliArgs => {
     } else if (arg === "--delay") {
       index += 1;
       args.delay = parseDelayMs(requireValue("--delay", index));
+    } else if (arg === "--create-missing") {
+      args.createMissing = true;
     } else {
       throw new MigrationConfigError(`Unbekanntes Argument: ${arg ?? "(leer)"}`);
     }
@@ -165,6 +174,14 @@ const printReport = (report: MigrationReport): void => {
       ? "=== DRY-RUN Bericht (keine Daten geschrieben) ==="
       : "=== Migrations-Bericht ===",
   );
+  for (const creation of report.creations) {
+    const label = creation.kind === "calendar" ? "Kalender" : "Adressbuch";
+    console.log(
+      creation.created
+        ? `  angelegt: ${label} "${creation.name}"`
+        : `  würde anlegen: ${label} "${creation.name}"`,
+    );
+  }
   for (const collection of report.collections) {
     const targetSuffix = collection.target.length > 0 ? ` -> "${collection.target}"` : "";
     const label = `${collection.kind} "${collection.source}"${targetSuffix}`;
@@ -263,6 +280,11 @@ const main = async (): Promise<void> => {
       if (runOptions.mapping && runOptions.mapping.length > 0) {
         console.log("Hinweis: --map gilt nur beim Übertragen und hat beim Export keine Wirkung");
       }
+      if (runOptions.createMissing) {
+        console.log(
+          "Hinweis: --create-missing gilt nur beim Übertragen und hat beim Export keine Wirkung",
+        );
+      }
 
       const exportSource = nextcloudSourceClient({
         baseUrl: nc.url,
@@ -310,6 +332,13 @@ const main = async (): Promise<void> => {
           : "Pause zwischen zwei Schreibzugriffen: aus (--delay 0)",
       );
     }
+    if (runOptions.createMissing) {
+      console.log(
+        args.write
+          ? "Fehlende Zielkollektionen werden angelegt (--create-missing)"
+          : "Fehlende Zielkollektionen würden angelegt (--create-missing, Trockenlauf: nichts wird angelegt)",
+      );
+    }
     const target = mailboxTargetClient({ delayMs });
 
     const report = await runMigration({
@@ -320,6 +349,7 @@ const main = async (): Promise<void> => {
       ...(args.addressbooks ? { addressbooks: args.addressbooks } : {}),
       ...(runOptions.skip ? { skip: runOptions.skip } : {}),
       ...(runOptions.mapping ? { mapping: runOptions.mapping } : {}),
+      ...(runOptions.createMissing ? { createMissing: true } : {}),
       log: (message) => console.log(message),
     });
 
@@ -344,6 +374,8 @@ const cli = async (): Promise<void> => {
   } catch (error) {
     if (error instanceof MigrationConfigError) {
       console.error(`Konfigurationsfehler: ${error.message}`);
+    } else if (error instanceof MigrationRunError) {
+      console.error(`Fehler beim Lauf: ${error.message}`);
     } else if (error instanceof ExportError) {
       console.error(`Exportfehler: ${error.message}`);
     } else {

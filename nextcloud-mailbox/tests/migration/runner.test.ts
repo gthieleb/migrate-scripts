@@ -3,7 +3,9 @@ import { MigrationConfigError } from "../../src/services/migration/env.js";
 import {
   ensureMailboxCollections,
   type MailboxTargetClient,
+  MigrationRunError,
   type NextcloudSourceClient,
+  planMailboxCollections,
   runMigration,
 } from "../../src/services/migration/runner.js";
 import type { DavCollection, DavObject } from "../../src/services/migration/types.js";
@@ -56,6 +58,7 @@ interface RunnerFixture {
   targetMocks: {
     listCalendars: ReturnType<typeof vi.fn>;
     listAddressBooks: ReturnType<typeof vi.fn>;
+    createCollection: ReturnType<typeof vi.fn>;
     putCalendarObject: ReturnType<typeof vi.fn>;
     putContactObject: ReturnType<typeof vi.fn>;
   };
@@ -71,6 +74,7 @@ const makeFixture = (): RunnerFixture => {
   const targetMocks = {
     listCalendars: vi.fn(),
     listAddressBooks: vi.fn(),
+    createCollection: vi.fn(),
     putCalendarObject: vi.fn(),
     putContactObject: vi.fn(),
   };
@@ -86,6 +90,7 @@ const makeFixture = (): RunnerFixture => {
   const target = {
     listCalendars: targetMocks.listCalendars,
     listAddressBooks: targetMocks.listAddressBooks,
+    createCollection: targetMocks.createCollection,
     putCalendarObject: targetMocks.putCalendarObject,
     putContactObject: targetMocks.putContactObject,
   } as MailboxTargetClient;
@@ -194,6 +199,79 @@ describe("ensureMailboxCollections", () => {
       mapping: [{ source: "Contacts", target: "Kontakte" }],
     });
     expect(result.get("Persönlich")?.url).toBe(mbCalendar.url);
+  });
+});
+
+describe("planMailboxCollections", () => {
+  it("records a missing mapped target and maps a placeholder", () => {
+    const plan = planMailboxCollections({
+      kind: "calendar",
+      source: [ncCalendar],
+      target: [mbCalendar],
+      mapping: [{ source: "Persönlich", target: "Personal" }],
+      createMissing: true,
+    });
+
+    expect(plan.creations).toEqual([{ kind: "calendar", source: "Persönlich", name: "Personal" }]);
+    expect(plan.mapping.get("Persönlich")).toEqual({
+      kind: "calendar",
+      name: "Personal",
+      url: "",
+    });
+    expect(plan.mapping.get("persönlich")?.url).toBe("");
+  });
+
+  it("announces the same new target only once", () => {
+    const plan = planMailboxCollections({
+      kind: "calendar",
+      source: [ncCalendar, { ...ncCalendar, name: "Arbeit", url: "…/a/" }],
+      target: [mbCalendar],
+      mapping: [
+        { source: "Persönlich", target: "Gemeinsam" },
+        { source: "Arbeit", target: "gemeinsam" },
+      ],
+      createMissing: true,
+    });
+
+    expect(plan.creations).toHaveLength(1);
+    expect(plan.mapping.get("Arbeit")?.name).toBe("Gemeinsam");
+    expect(plan.mapping.get("Persönlich")).toBe(plan.mapping.get("Arbeit"));
+  });
+
+  it("keeps the fallback and creates nothing without createMissing", () => {
+    const plan = planMailboxCollections({
+      kind: "calendar",
+      source: [{ ...ncCalendar, name: "Familie" }],
+      target: [mbCalendar],
+    });
+
+    expect(plan.creations).toEqual([]);
+    expect(plan.mapping.get("Familie")?.name).toBe("Kalender");
+  });
+
+  it("still aborts for a missing mapped target without createMissing", () => {
+    expect(() =>
+      planMailboxCollections({
+        kind: "calendar",
+        source: [ncCalendar],
+        target: [mbCalendar],
+        mapping: [{ source: "Persönlich", target: "Personal" }],
+      }),
+    ).toThrow(MigrationConfigError);
+  });
+
+  it("creates a collection named after the source when the target side has none", () => {
+    const plan = planMailboxCollections({
+      kind: "calendar",
+      source: [ncCalendar],
+      target: [],
+      createMissing: true,
+    });
+
+    expect(plan.creations).toEqual([
+      { kind: "calendar", source: "Persönlich", name: "Persönlich" },
+    ]);
+    expect(plan.mapping.get("Persönlich")?.name).toBe("Persönlich");
   });
 });
 
@@ -470,6 +548,183 @@ describe("runMigration", () => {
     ).rejects.toThrow(/Ziel-Kalender "Gibt es nicht"/);
 
     expect(sourceMocks.fetchCalendarEvents).not.toHaveBeenCalled();
+    expect(targetMocks.putCalendarObject).not.toHaveBeenCalled();
+  });
+
+  it("creates a missing mapped calendar and writes into it", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    const personal: DavCollection = {
+      kind: "calendar",
+      name: "Personal",
+      url: "https://dav.mailbox.org/caldav/Personal/",
+    };
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    targetMocks.listCalendars
+      .mockResolvedValueOnce([mbCalendar])
+      .mockResolvedValueOnce([mbCalendar, personal]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([event]);
+    targetMocks.createCollection.mockResolvedValue("created");
+    targetMocks.putCalendarObject.mockResolvedValue("created");
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: false,
+      createMissing: true,
+      mapping: [{ source: "Persönlich", target: "Personal" }],
+    });
+
+    expect(targetMocks.createCollection).toHaveBeenCalledOnce();
+    expect(targetMocks.createCollection).toHaveBeenCalledWith("calendar", "Personal");
+    expect(targetMocks.listCalendars).toHaveBeenCalledTimes(2);
+    expect(targetMocks.putCalendarObject).toHaveBeenCalledOnce();
+    expect(targetMocks.putCalendarObject.mock.calls[0]?.[0]?.name).toBe("Personal");
+    expect(report.creations).toEqual([{ kind: "calendar", name: "Personal", created: true }]);
+    expect(report.totals.created).toBe(1);
+  });
+
+  it("creates a missing mapped address book and writes into it", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    const sourceContacts: DavCollection = { ...ncAddressbook, name: "Contacts" };
+    const targetBook: DavCollection = {
+      kind: "addressbook",
+      name: "Kontakte (katja)",
+      url: "https://dav.mailbox.org/carddav/77/",
+    };
+    sourceMocks.listCalendars.mockResolvedValue([]);
+    sourceMocks.listAddressBooks.mockResolvedValue([sourceContacts]);
+    sourceMocks.fetchContacts.mockResolvedValue([contact]);
+    targetMocks.listCalendars.mockResolvedValue([]);
+    targetMocks.listAddressBooks
+      .mockResolvedValueOnce([mbAddressbook])
+      .mockResolvedValueOnce([mbAddressbook, targetBook]);
+    targetMocks.createCollection.mockResolvedValue("created");
+    targetMocks.putContactObject.mockResolvedValue("created");
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: false,
+      createMissing: true,
+      mapping: [{ source: "Contacts", target: "Kontakte (katja)" }],
+    });
+
+    expect(targetMocks.createCollection).toHaveBeenCalledWith("addressbook", "Kontakte (katja)");
+    expect(targetMocks.putContactObject).toHaveBeenCalledOnce();
+    expect(targetMocks.putContactObject.mock.calls[0]?.[0]?.name).toBe("Kontakte (katja)");
+    expect(report.creations).toEqual([
+      { kind: "addressbook", name: "Kontakte (katja)", created: true },
+    ]);
+  });
+
+  it("accepts an existing collection answered with 405 or 409", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    const personal: DavCollection = {
+      kind: "calendar",
+      name: "Personal",
+      url: "https://dav.mailbox.org/caldav/Personal/",
+    };
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    targetMocks.listCalendars
+      .mockResolvedValueOnce([mbCalendar])
+      .mockResolvedValueOnce([mbCalendar, personal]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([event]);
+    targetMocks.createCollection.mockResolvedValue("exists");
+    targetMocks.putCalendarObject.mockResolvedValue("created");
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: false,
+      createMissing: true,
+      mapping: [{ source: "Persönlich", target: "Personal" }],
+    });
+
+    expect(report.creations).toEqual([{ kind: "calendar", name: "Personal", created: false }]);
+    expect(report.totals.failed).toBe(0);
+    expect(targetMocks.putCalendarObject).toHaveBeenCalledOnce();
+  });
+
+  it("announces a missing collection in a dry run without creating it", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    const messages: string[] = [];
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([event]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: true,
+      createMissing: true,
+      mapping: [{ source: "Persönlich", target: "Personal" }],
+      log: (message) => messages.push(message),
+    });
+
+    expect(targetMocks.createCollection).not.toHaveBeenCalled();
+    expect(targetMocks.listCalendars).toHaveBeenCalledOnce();
+    expect(targetMocks.putCalendarObject).not.toHaveBeenCalled();
+    expect(report.creations).toEqual([{ kind: "calendar", name: "Personal", created: false }]);
+    expect(messages).toContain('würde anlegen: Kalender "Personal"');
+    expect(report.totals.fetched).toBe(1);
+  });
+
+  it("creates nothing for a skipped source collection", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+
+    const report = await runMigration({
+      source,
+      target,
+      dryRun: false,
+      createMissing: true,
+      skip: ["Persönlich"],
+      mapping: [{ source: "Persönlich", target: "Personal" }],
+    });
+
+    expect(targetMocks.createCollection).not.toHaveBeenCalled();
+    expect(report.creations).toEqual([]);
+    expect(report.collections[0]?.skippedByFilter).toBe(true);
+  });
+
+  it("fails when the created collection is missing from the refreshed list", async () => {
+    const { source, target, sourceMocks, targetMocks } = makeFixture();
+    sourceMocks.listCalendars.mockResolvedValue([ncCalendar]);
+    sourceMocks.listAddressBooks.mockResolvedValue([]);
+    sourceMocks.fetchCalendarEvents.mockResolvedValue([event]);
+    targetMocks.listCalendars.mockResolvedValue([mbCalendar]);
+    targetMocks.listAddressBooks.mockResolvedValue([]);
+    targetMocks.createCollection.mockResolvedValue("created");
+
+    await expect(
+      runMigration({
+        source,
+        target,
+        dryRun: false,
+        createMissing: true,
+        mapping: [{ source: "Persönlich", target: "Personal" }],
+      }),
+    ).rejects.toBeInstanceOf(MigrationRunError);
+
+    await expect(
+      runMigration({
+        source,
+        target,
+        dryRun: false,
+        createMissing: true,
+        mapping: [{ source: "Persönlich", target: "Personal" }],
+      }),
+    ).rejects.toThrow(/Kalender "Personal" wurde angelegt/);
+
     expect(targetMocks.putCalendarObject).not.toHaveBeenCalled();
   });
 });

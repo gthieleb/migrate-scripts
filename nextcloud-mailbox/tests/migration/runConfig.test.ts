@@ -150,6 +150,50 @@ describe("parseRunConfig", () => {
       /Unbekannter Schlüssel "pause"/,
     );
   });
+
+  it("accepts createMissing as a boolean", () => {
+    expect(parseRunConfig({ createMissing: true }, "config.json")).toEqual({ createMissing: true });
+    expect(parseRunConfig({ createMissing: false }, "config.json")).toEqual({
+      createMissing: false,
+    });
+  });
+
+  it("accepts createMissing next to the other keys", () => {
+    const config = parseRunConfig(
+      {
+        skip: ["A"],
+        map: [{ source: "Personal (katja)", target: "Personal" }],
+        report: "bericht.json",
+        delay: 50,
+        createMissing: true,
+      },
+      "config.json",
+    );
+    expect(config).toEqual({
+      skip: ["A"],
+      mapping: [{ source: "Personal (katja)", target: "Personal" }],
+      report: "bericht.json",
+      delay: 50,
+      createMissing: true,
+    });
+  });
+
+  it("rejects createMissing of the wrong type", () => {
+    expect(() => parseRunConfig({ createMissing: "true" }, "config.json")).toThrow(
+      MigrationConfigError,
+    );
+    expect(() => parseRunConfig({ createMissing: "true" }, "config.json")).toThrow(
+      /Schlüssel "createMissing".*muss true oder false sein/,
+    );
+    expect(() => parseRunConfig({ createMissing: 1 }, "config.json")).toThrow(/true oder false/);
+    expect(() => parseRunConfig({ createMissing: null }, "config.json")).toThrow(/true oder false/);
+  });
+
+  it("keeps rejecting unknown keys next to a valid createMissing", () => {
+    expect(() => parseRunConfig({ createMissing: true, create: true }, "config.json")).toThrow(
+      /Unbekannter Schlüssel "create"/,
+    );
+  });
 });
 
 describe("resolveRunOptions", () => {
@@ -193,6 +237,17 @@ describe("resolveRunOptions", () => {
 
   it("lets the CLI delay win, even a zero", () => {
     expect(resolveRunOptions({ delay: 0 }, { delay: 250 })).toEqual({ delay: 0 });
+  });
+
+  it("takes createMissing from the file when the CLI is silent", () => {
+    expect(resolveRunOptions({}, { createMissing: true })).toEqual({ createMissing: true });
+    expect(resolveRunOptions({}, { createMissing: false })).toEqual({ createMissing: false });
+  });
+
+  it("lets the CLI createMissing win over the file", () => {
+    expect(resolveRunOptions({ createMissing: true }, { createMissing: false })).toEqual({
+      createMissing: true,
+    });
   });
 });
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import {
-  collectionFilename,
+  collectionUrl,
+  creationFailureMessage,
   defaultWriteDelayMs,
   failureMessage,
   isRetryableStatus,
@@ -9,7 +10,10 @@ import {
   maxExcerptLength,
   maxRetryAfterMs,
   maxWriteAttempts,
+  mkAddressBookBody,
+  mkCalendarBody,
   parseRetryAfterMs,
+  resourceFileName,
   responseExcerpt,
   retryBaseDelayMs,
   retryDelayMs,
@@ -44,17 +48,75 @@ const reply = (status: number, body?: string, retryAfter?: string): TargetPutRes
   ...(body === undefined ? {} : { text: () => Promise.resolve(body) }),
 });
 
-describe("collectionFilename", () => {
-  it("sanitizes uid into a safe ics filename", () => {
-    expect(collectionFilename("e1@nextcloud", "ics")).toBe("e1_nextcloud.ics");
+describe("resourceFileName", () => {
+  it("keeps an at sign untouched", () => {
+    expect(resourceFileName("e1@nextcloud", "ics")).toBe("e1@nextcloud.ics");
+    expect(resourceFileName("040000008200E0@example", "ics")).toBe("040000008200E0@example.ics");
   });
 
-  it("keeps allowed characters and extension", () => {
-    expect(collectionFilename("abc-DEF_123.456", "vcf")).toBe("abc-DEF_123.456.vcf");
+  it("keeps other allowed characters and the extension", () => {
+    expect(resourceFileName("abc-DEF_123.456", "vcf")).toBe("abc-DEF_123.456.vcf");
+    expect(resourceFileName("a+b=c,d(e)f", "ics")).toBe("a+b=c,d(e)f.ics");
+    expect(resourceFileName("Grüße", "vcf")).toBe("Grüße.vcf");
+  });
+
+  it("encodes a slash instead of the whole uid", () => {
+    expect(resourceFileName("a/b", "ics")).toBe("a%2Fb.ics");
+    expect(resourceFileName("e/1@nextcloud", "ics")).toBe("e%2F1@nextcloud.ics");
+  });
+
+  it("encodes question mark, hash, percent and control characters", () => {
+    expect(resourceFileName("a?b#c%d", "vcf")).toBe("a%3Fb%23c%25d.vcf");
+    expect(resourceFileName("a\\b", "ics")).toBe("a%5Cb.ics");
+    expect(resourceFileName("a\u0007b", "ics")).toBe("a%07b.ics");
   });
 
   it("handles empty uid", () => {
-    expect(collectionFilename("", "ics")).toBe("object.ics");
+    expect(resourceFileName("", "ics")).toBe("object.ics");
+  });
+});
+
+describe("collectionUrl", () => {
+  it("appends the encoded name as one segment and ends with a slash", () => {
+    expect(collectionUrl("https://dav.mailbox.org/caldav/", "Personal")).toBe(
+      "https://dav.mailbox.org/caldav/Personal/",
+    );
+    expect(collectionUrl("https://dav.mailbox.org/caldav", "Personal (katja)")).toBe(
+      "https://dav.mailbox.org/caldav/Personal%20(katja)/",
+    );
+  });
+});
+
+describe("collection bodies", () => {
+  it("builds an MKCALENDAR body with display name and VEVENT", () => {
+    const body = mkCalendarBody('Personal & "Katja"');
+    expect(body).toContain("<C:mkcalendar");
+    expect(body).toContain('<C:comp name="VEVENT"/>');
+    expect(body).toContain("<D:displayname>Personal &amp; &quot;Katja&quot;</D:displayname>");
+  });
+
+  it("builds an MKCOL body with the addressbook resourcetype", () => {
+    const body = mkAddressBookBody("Kontakte (katja)");
+    expect(body).toContain("<D:mkcol");
+    expect(body).toContain("<D:resourcetype>");
+    expect(body).toContain("<D:collection/>");
+    expect(body).toContain("<CARD:addressbook/>");
+    expect(body).toContain("<D:displayname>Kontakte (katja)</D:displayname>");
+  });
+});
+
+describe("creationFailureMessage", () => {
+  it("names kind, name, status and quotes the answer", () => {
+    const message = creationFailureMessage({
+      label: "Kalender",
+      name: "Personal",
+      status: 400,
+      body: "MKCOL not allowed",
+    });
+    expect(message).toContain('Anlegen von Kalender "Personal" fehlgeschlagen');
+    expect(message).toContain("HTTP-Status 400");
+    expect(message).toContain("(erwartet 2xx, 405 oder 409)");
+    expect(message).toContain('Antwort: "MKCOL not allowed"');
   });
 });
 
@@ -165,6 +227,7 @@ describe("failureMessage", () => {
 describe("mailboxTargetClient", () => {
   let target: MailboxTargetClient;
   let sleep: Mock<WriteSleep>;
+  let fetchMock: Mock<typeof globalThis.fetch>;
   let mockClient: {
     fetchCalendars: ReturnType<typeof vi.fn>;
     fetchAddressBooks: ReturnType<typeof vi.fn>;
@@ -180,6 +243,21 @@ describe("mailboxTargetClient", () => {
       ...(delayMs === undefined ? {} : { delayMs }),
     });
 
+  const buildCreatingTarget = (): MailboxTargetClient =>
+    mailboxTargetClient({
+      caldav: mockClient as unknown as TargetDavClient,
+      carddav: mockClient as unknown as TargetDavClient,
+      sleep,
+      delayMs: 0,
+      credentials: { username: "owner@mailbox.org", password: "app-password" },
+      fetch: fetchMock,
+    });
+
+  const replyWithBody = (status: number, body = ""): TargetPutResponse => ({
+    status,
+    text: () => Promise.resolve(body),
+  });
+
   beforeEach(() => {
     mockClient = {
       fetchCalendars: vi.fn(),
@@ -188,7 +266,77 @@ describe("mailboxTargetClient", () => {
       createVCard: vi.fn(),
     };
     sleep = vi.fn<WriteSleep>(() => Promise.resolve());
+    fetchMock = vi.fn<typeof globalThis.fetch>();
     target = buildTarget();
+  });
+
+  it("creates a calendar with MKCALENDAR below the calendar home", async () => {
+    fetchMock.mockResolvedValue(replyWithBody(201) as Response);
+
+    const result = await buildCreatingTarget().createCollection("calendar", "Personal");
+
+    expect(result).toBe("created");
+    expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe("https://dav.mailbox.org/caldav/Personal/");
+    expect(init?.method).toBe("MKCALENDAR");
+    expect(init?.headers).toEqual({
+      Authorization: `Basic ${Buffer.from("owner@mailbox.org:app-password").toString("base64")}`,
+      "Content-Type": "application/xml; charset=utf-8",
+    });
+    expect(init?.body).toContain("<C:mkcalendar");
+    expect(init?.body).toContain("<D:displayname>Personal</D:displayname>");
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("creates an address book with MKCOL and the addressbook resourcetype", async () => {
+    fetchMock.mockResolvedValue(replyWithBody(201) as Response);
+
+    const result = await buildCreatingTarget().createCollection("addressbook", "Kontakte (katja)");
+
+    expect(result).toBe("created");
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe("https://dav.mailbox.org/carddav/Kontakte%20(katja)/");
+    expect(init?.method).toBe("MKCOL");
+    expect(init?.body).toContain("<D:mkcol");
+    expect(init?.body).toContain("<CARD:addressbook/>");
+    expect(init?.body).toContain("<D:displayname>Kontakte (katja)</D:displayname>");
+  });
+
+  it("treats 405 and 409 as an existing collection without an error", async () => {
+    fetchMock
+      .mockResolvedValueOnce(replyWithBody(405) as Response)
+      .mockResolvedValueOnce(replyWithBody(409) as Response);
+    const creating = buildCreatingTarget();
+
+    await expect(creating.createCollection("calendar", "Personal")).resolves.toBe("exists");
+    await expect(creating.createCollection("addressbook", "Kontakte")).resolves.toBe("exists");
+  });
+
+  it("throws with status and answer for any other status", async () => {
+    fetchMock.mockResolvedValue(replyWithBody(400, "MKCOL not allowed") as Response);
+
+    await expect(buildCreatingTarget().createCollection("calendar", "Personal")).rejects.toThrow(
+      /Anlegen von Kalender "Personal" fehlgeschlagen: HTTP-Status 400 .*MKCOL not allowed/,
+    );
+  });
+
+  it("waits the configured delay before a second collection request", async () => {
+    fetchMock.mockResolvedValue(replyWithBody(201) as Response);
+    const paced = mailboxTargetClient({
+      caldav: mockClient as unknown as TargetDavClient,
+      carddav: mockClient as unknown as TargetDavClient,
+      sleep,
+      delayMs: 150,
+      credentials: { username: "owner@mailbox.org", password: "app-password" },
+      fetch: fetchMock,
+    });
+
+    await paced.createCollection("calendar", "Personal");
+    await paced.createCollection("calendar", "Arbeit");
+
+    expect(sleep).toHaveBeenCalledOnce();
+    expect(sleep).toHaveBeenCalledWith(150);
   });
 
   it("lists mailbox calendars filtering special collections", async () => {
@@ -251,12 +399,45 @@ describe("mailboxTargetClient", () => {
 
     expect(mockClient.createCalendarObject).toHaveBeenCalledWith({
       calendar: { url: collection.url },
-      filename: "e1_nextcloud.ics",
+      filename: "e1@nextcloud.ics",
       iCalString: calendarObject.data,
       headers: { "If-None-Match": "*" },
     });
     expect(result).toBe("created");
     expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("sends the raw object unchanged while encoding only the resource name", async () => {
+    mockClient.createCalendarObject.mockResolvedValue(reply(201));
+    const slashed: DavObject = {
+      ...calendarObject,
+      uid: "e/1@nextcloud",
+      data: "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:e/1@nextcloud\nEND:VEVENT\nEND:VCALENDAR",
+    };
+
+    await target.putCalendarObject(collection, slashed);
+
+    const call = mockClient.createCalendarObject.mock.calls[0]?.[0];
+    expect(call?.filename).toBe("e%2F1@nextcloud.ics");
+    expect(call?.iCalString).toContain("UID:e/1@nextcloud");
+  });
+
+  it("keeps a scheme-like uid a relative resource and does not leave the collection", async () => {
+    mockClient.createCalendarObject.mockResolvedValue(reply(201));
+    const urnObject: DavObject = {
+      ...calendarObject,
+      uid: "urn:uuid:1234",
+      data: "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:urn:uuid:1234\nEND:VEVENT\nEND:VCALENDAR",
+    };
+
+    await target.putCalendarObject(collection, urnObject);
+
+    const call = mockClient.createCalendarObject.mock.calls[0]?.[0];
+    // `new URL("./urn:uuid:1234.ics", collection.url)` stays inside the collection.
+    expect(call?.filename).toBe("./urn:uuid:1234.ics");
+    expect(new URL(call?.filename, collection.url).href).toBe(
+      "https://dav.mailbox.org/caldav/Y2FsOi8vMC8zMQ/urn:uuid:1234.ics",
+    );
   });
 
   it("drains the response body of a successful write", async () => {
@@ -418,7 +599,7 @@ describe("mailboxTargetClient", () => {
 
     expect(mockClient.createVCard).toHaveBeenCalledWith({
       addressBook: { url: collection.url },
-      filename: "v1_nextcloud.vcf",
+      filename: "v1@nextcloud.vcf",
       vCardString: contactObject.data,
       headers: { "If-None-Match": "*" },
     });

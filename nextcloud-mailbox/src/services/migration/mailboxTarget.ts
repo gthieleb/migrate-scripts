@@ -1,5 +1,5 @@
 import { createDAVClient, type DAVCalendar } from "tsdav";
-import type { DavCollection, DavObject, PutOutcome } from "./types.js";
+import type { DavCollection, DavKind, DavObject, PutOutcome } from "./types.js";
 
 /**
  * Response shape that the write calls actually return.
@@ -39,6 +39,14 @@ export interface TargetDavClient {
 /** Injected wait, so tests never sleep for real. */
 export type WriteSleep = (milliseconds: number) => Promise<void>;
 
+/** `created` for a new collection, `exists` when the server already had it. */
+export type CollectionCreateOutcome = "created" | "exists";
+
+export interface MailboxCredentials {
+  readonly username: string;
+  readonly password: string;
+}
+
 export interface MailboxTargetOptions {
   readonly caldav?: TargetDavClient;
   readonly carddav?: TargetDavClient;
@@ -46,11 +54,20 @@ export interface MailboxTargetOptions {
   readonly delayMs?: number;
   /** Wait function; defaults to a `setTimeout` based pause. */
   readonly sleep?: WriteSleep;
+  /** HTTP client for MKCALENDAR/MKCOL; defaults to `globalThis.fetch`. */
+  readonly fetch?: typeof globalThis.fetch;
+  /** Credentials for both the DAV clients and the raw collection requests. */
+  readonly credentials?: MailboxCredentials;
+  /** Calendar home that new calendars are created below. */
+  readonly caldavHomeUrl?: string;
+  /** Address book home that new address books are created below. */
+  readonly carddavHomeUrl?: string;
 }
 
 export interface MailboxTargetClient {
   listCalendars(): Promise<DavCollection[]>;
   listAddressBooks(): Promise<DavCollection[]>;
+  createCollection(kind: DavKind, name: string): Promise<CollectionCreateOutcome>;
   putCalendarObject(collection: DavCollection, object: DavObject): Promise<PutOutcome>;
   putContactObject(collection: DavCollection, object: DavObject): Promise<PutOutcome>;
 }
@@ -96,12 +113,97 @@ const isSkippedCollection = (collection: { name: string; url: string }): boolean
   SKIP_URL_PATTERNS.some((pattern) => pattern.test(collection.url)) ||
   SKIP_NAME_PATTERNS.some((pattern) => pattern.test(collection.name));
 
-/** Maps a filename-safe string from an arbitrary UID. */
-export const collectionFilename = (uid: string, extension: "ics" | "vcf"): string => {
-  const safe = uid.replace(/[^A-Za-z0-9._-]/g, "_");
-  const base = safe.length > 0 ? safe : "object";
+/**
+ * Characters that may not appear literally inside one URL path segment:
+ * slash, question mark, hash, percent and backslash.
+ *
+ * Only these (plus control characters, checked by code point) are
+ * percent-encoded. Everything else (`@`, `+`, `=`, `,`, parentheses, umlauts,
+ * …) stays exactly as it is, because Open-Xchange rejects an object whose
+ * resource name differs from the UID inside the object with HTTP 400 and no
+ * usable explanation.
+ */
+const UNSAFE_PATH_CHARACTERS = "/?#%\\";
+
+const isUnsafePathCharacter = (character: string): boolean => {
+  const code = character.codePointAt(0) ?? 0;
+  return code <= 0x1f || code === 0x7f || UNSAFE_PATH_CHARACTERS.includes(character);
+};
+
+/**
+ * Resource name on the target side: the UID verbatim plus the extension.
+ *
+ * `uid` is used as the file name character by character; only characters that
+ * are illegal inside a single URL path segment are percent-encoded. An empty
+ * UID falls back to `object`; the runner already counts such an object as
+ * failed, so it never reaches a write.
+ */
+export const resourceFileName = (uid: string, extension: "ics" | "vcf"): string => {
+  const encoded = Array.from(uid)
+    .map((character) =>
+      isUnsafePathCharacter(character) ? encodeURIComponent(character) : character,
+    )
+    .join("");
+  const base = encoded.length > 0 ? encoded : "object";
   return `${base}.${extension}`;
 };
+
+/**
+ * tsdav resolves the file name against the collection URL with `new URL()`,
+ * so a UID that looks like a URL scheme (`urn:uuid:…`, `mailto:…`) would turn
+ * into an absolute URL and leave the collection. The `./` keeps it a relative
+ * path without changing the resource name the server sees.
+ */
+const relativeResourceName = (filename: string): string =>
+  /^[A-Za-z][A-Za-z0-9+.-]*:/.test(filename) ? `./${filename}` : filename;
+
+/** Escapes the five XML metacharacters for a request body. */
+const escapeXml = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+
+/** URL of a collection below its home, name encoded as one path segment. */
+export const collectionUrl = (homeUrl: string, name: string): string => {
+  const home = homeUrl.endsWith("/") ? homeUrl : `${homeUrl}/`;
+  return `${home}${encodeURIComponent(name)}/`;
+};
+
+/** Request body of `MKCALENDAR` (RFC 4791, section 5.3.1). */
+export const mkCalendarBody = (name: string): string =>
+  [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<C:mkcalendar xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">',
+    "  <D:set>",
+    "    <D:prop>",
+    `      <D:displayname>${escapeXml(name)}</D:displayname>`,
+    "      <C:supported-calendar-component-set>",
+    '        <C:comp name="VEVENT"/>',
+    "      </C:supported-calendar-component-set>",
+    "    </D:prop>",
+    "  </D:set>",
+    "</C:mkcalendar>",
+  ].join("\n");
+
+/** Request body of `MKCOL` with `addressbook` resourcetype (RFC 6352, section 5.2). */
+export const mkAddressBookBody = (name: string): string =>
+  [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<D:mkcol xmlns:D="DAV:" xmlns:CARD="urn:ietf:params:xml:ns:carddav">',
+    "  <D:set>",
+    "    <D:prop>",
+    "      <D:resourcetype>",
+    "        <D:collection/>",
+    "        <CARD:addressbook/>",
+    "      </D:resourcetype>",
+    `      <D:displayname>${escapeXml(name)}</D:displayname>`,
+    "    </D:prop>",
+    "  </D:set>",
+    "</D:mkcol>",
+  ].join("\n");
 
 /** 429 and 5xx are worth a retry; a 400 (client error) never is. */
 export const isRetryableStatus = (status: number): boolean =>
@@ -156,6 +258,18 @@ export const failureMessage = (args: {
   const excerpt = responseExcerpt(args.body);
   const bodySuffix = excerpt.length > 0 ? `; Antwort: "${excerpt}"` : "";
   return `${args.context} fehlgeschlagen${attemptsSuffix}: HTTP-Status ${args.status} (erwartet 2xx, 412 oder 403)${bodySuffix}`;
+};
+
+/** Builds the German report line for a collection that could not be created. */
+export const creationFailureMessage = (args: {
+  readonly label: string;
+  readonly name: string;
+  readonly status: number;
+  readonly body: string;
+}): string => {
+  const excerpt = responseExcerpt(args.body);
+  const bodySuffix = excerpt.length > 0 ? `; Antwort: "${excerpt}"` : "";
+  return `Anlegen von ${args.label} "${args.name}" fehlgeschlagen: HTTP-Status ${args.status} (erwartet 2xx, 405 oder 409)${bodySuffix}`;
 };
 
 const readHeader = (response: TargetPutResponse, name: string): string | null => {
@@ -230,6 +344,17 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
   const carddav = options.carddav ?? null;
   const delayMs = options.delayMs ?? defaultWriteDelayMs;
   const sleep = options.sleep ?? defaultSleep;
+  const fetchImpl = options.fetch ?? globalThis.fetch;
+  const caldavHomeUrl = options.caldavHomeUrl ?? "https://dav.mailbox.org/caldav/";
+  const carddavHomeUrl = options.carddavHomeUrl ?? "https://dav.mailbox.org/carddav/";
+
+  // One credential pair for every request, whether tsdav or plain `fetch`
+  // sends it: a live run must never mix two accounts.
+  const credentials = (): MailboxCredentials =>
+    options.credentials ?? {
+      username: process.env.MAILBOX_EMAIL?.trim() ?? "",
+      password: process.env.MAILBOX_PASSWORD?.trim() ?? "",
+    };
 
   // createDAVClient resolves a Promise<DAVClient>, so creation is awaited. The pending
   // promise is memoized to keep one client per kind for the lifetime of this instance.
@@ -246,11 +371,8 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
   const ensureCaldav = (): Promise<TargetDavClient> => {
     if (caldav) return Promise.resolve(caldav);
     caldavClient ??= createDAVClient({
-      serverUrl: "https://dav.mailbox.org/caldav/",
-      credentials: {
-        username: process.env.MAILBOX_EMAIL ?? "",
-        password: process.env.MAILBOX_PASSWORD ?? "",
-      },
+      serverUrl: caldavHomeUrl,
+      credentials: credentials(),
       authMethod: "Basic",
       defaultAccountType: "caldav",
     }).then((client) => client as unknown as TargetDavClient);
@@ -260,11 +382,8 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
   const ensureCarddav = (): Promise<TargetDavClient> => {
     if (carddav) return Promise.resolve(carddav);
     carddavClient ??= createDAVClient({
-      serverUrl: "https://dav.mailbox.org/carddav/",
-      credentials: {
-        username: process.env.MAILBOX_EMAIL ?? "",
-        password: process.env.MAILBOX_PASSWORD ?? "",
-      },
+      serverUrl: carddavHomeUrl,
+      credentials: credentials(),
       authMethod: "Basic",
       defaultAccountType: "carddav",
     }).then((client) => client as unknown as TargetDavClient);
@@ -294,9 +413,37 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
       }));
     },
 
+    async createCollection(kind: DavKind, name: string): Promise<CollectionCreateOutcome> {
+      const homeUrl = kind === "calendar" ? caldavHomeUrl : carddavHomeUrl;
+      const url = collectionUrl(homeUrl, name);
+      const auth = credentials();
+      await pace();
+      // MKCALENDAR (RFC 4791) for a calendar, MKCOL with resourcetype
+      // `addressbook` (RFC 6352) for an address book. tsdav's factory client
+      // does not expose its auth headers, so the request is built here with
+      // the very same credentials and fetch.
+      const response: TargetPutResponse = await fetchImpl(url, {
+        method: kind === "calendar" ? "MKCALENDAR" : "MKCOL",
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${auth.username}:${auth.password}`).toString("base64")}`,
+          "Content-Type": "application/xml; charset=utf-8",
+        },
+        body: kind === "calendar" ? mkCalendarBody(name) : mkAddressBookBody(name),
+      });
+      const body = await readResponseBody(response);
+
+      if (response.status >= 200 && response.status < 300) return "created";
+      // 405: the resource already exists; 409: the parent conflicts because the
+      // member is already there. Both mean "nothing to do", never an error.
+      if (response.status === 405 || response.status === 409) return "exists";
+
+      const label = kind === "calendar" ? "Kalender" : "Adressbuch";
+      throw new Error(creationFailureMessage({ label, name, status: response.status, body }));
+    },
+
     async putCalendarObject(collection: DavCollection, object: DavObject): Promise<PutOutcome> {
       const client = await ensureCaldav();
-      const filename = collectionFilename(object.uid, "ics");
+      const filename = resourceFileName(object.uid, "ics");
       await pace();
       return putWithRetry({
         context: `PUT ${filename} -> ${collection.url}`,
@@ -304,7 +451,7 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
         send: () =>
           client.createCalendarObject({
             calendar: { url: collection.url },
-            filename,
+            filename: relativeResourceName(filename),
             iCalString: object.data,
             headers: { "If-None-Match": "*" },
           }),
@@ -313,7 +460,7 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
 
     async putContactObject(collection: DavCollection, object: DavObject): Promise<PutOutcome> {
       const client = await ensureCarddav();
-      const filename = collectionFilename(object.uid, "vcf");
+      const filename = resourceFileName(object.uid, "vcf");
       await pace();
       return putWithRetry({
         context: `PUT ${filename} -> ${collection.url}`,
@@ -321,7 +468,7 @@ export const mailboxTargetClient = (options: MailboxTargetOptions): MailboxTarge
         send: () =>
           client.createVCard({
             addressBook: { url: collection.url },
-            filename,
+            filename: relativeResourceName(filename),
             vCardString: object.data,
             headers: { "If-None-Match": "*" },
           }),

@@ -124,7 +124,7 @@ describe("mailboxTargetClient without injected DAV clients", () => {
 
     expect(caldavClient.createCalendarObject).toHaveBeenCalledWith({
       calendar: { url: collection.url },
-      filename: "e1_nextcloud.ics",
+      filename: "e1@nextcloud.ics",
       iCalString: calendarObject.data,
       headers: { "If-None-Match": "*" },
     });
@@ -138,11 +138,31 @@ describe("mailboxTargetClient without injected DAV clients", () => {
 
     expect(carddavClient.createVCard).toHaveBeenCalledWith({
       addressBook: { url: addressBook.url },
-      filename: "v1_nextcloud.vcf",
+      filename: "v1@nextcloud.vcf",
       vCardString: contactObject.data,
       headers: { "If-None-Match": "*" },
     });
     expect(result).toBe("created");
+  });
+
+  it("creates a calendar by plain fetch with the env credentials", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ status: 201, text: () => Promise.resolve("") });
+    const target = mailboxTargetClient({
+      fetch: fetchMock as unknown as typeof globalThis.fetch,
+      delayMs: 0,
+    });
+
+    const result = await target.createCollection("calendar", "Personal");
+
+    expect(result).toBe("created");
+    expect(createDAVClientMock).not.toHaveBeenCalled();
+    const [url, init] = fetchMock.mock.calls[0] ?? [];
+    expect(url).toBe("https://dav.mailbox.org/caldav/Personal/");
+    expect(init?.method).toBe("MKCALENDAR");
+    expect(init?.headers).toEqual({
+      Authorization: `Basic ${Buffer.from("owner@mailbox.org:mailbox-password").toString("base64")}`,
+      "Content-Type": "application/xml; charset=utf-8",
+    });
   });
 
   it("creates each DAV client only once per client kind", async () => {

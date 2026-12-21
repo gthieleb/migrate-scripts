@@ -25,7 +25,9 @@ Auswahl, Zuordnungen und Berichtspfad stehen in [`nextcloud-mailbox/migrate.conf
 ./nextcloud-mailbox/migrate.py --write    # überträgt die Objekte
 ```
 
-Das Skript wechselt selbst in sein Verzeichnis, reicht zusätzliche Argumente wie `--skip`, `--map`, `--calendars`, `--addressbooks` oder `--delay` weiter und übernimmt den Exit-Code des Werkzeugs. Details: [README des Pakets](./nextcloud-mailbox/README.md).
+Das Skript wechselt selbst in sein Verzeichnis, reicht zusätzliche Argumente wie `--skip`, `--map`, `--create-missing`, `--calendars`, `--addressbooks` oder `--delay` weiter und übernimmt den Exit-Code des Werkzeugs. Details: [README des Pakets](./nextcloud-mailbox/README.md).
+
+Fehlt eine in `--map` genannte Zielkollektion, bricht das Werkzeug ab. Mit `--create-missing` legt es sie stattdessen an: einen Kalender per `MKCALENDAR`, ein Adressbuch per `MKCOL` mit Adresstyp. Im Trockenlauf wird das Anlegen nur angekündigt (`würde anlegen: Kalender "Personal"`), geschrieben wird nichts.
 
 Zwischen zwei Schreibzugriffen liegt eine Pause gegen die Ratenbegrenzung von mailbox.org. Sie steht als `delay` in der Konfigurationsdatei (Millisekunden, Standard 100, `0` schaltet sie ab) und lässt sich mit `--delay <ms>` übersteuern. Lesen wartet nie, und abgelehnte Schreibzugriffe (HTTP 429 und 500 bis 599) werden bis zu fünfmal wiederholt.
 
