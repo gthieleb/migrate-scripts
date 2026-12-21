@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Macht einen Migrationslauf ohne lange Befehlszeile wiederholbar: die Auswahl der Kollektionen, die Zuordnungen und der Berichtspfad stehen in einer Datei, gestartet wird über ein Skript.
+Macht einen Migrationslauf ohne lange Befehlszeile wiederholbar: die Auswahl der Kollektionen, die Zuordnungen und der Berichtspfad stehen in einer Datei, gestartet wird über ein Python-Skript.
 
 ## ADDED Requirements
 
@@ -40,16 +40,16 @@ Wird eine Angabe sowohl in der Konfigurationsdatei als auch auf der Befehlszeile
 
 ### Requirement: Startskript für den Lauf
 
-Im Paket MUST ein ausführbares Skript `migrate.sh` liegen, das die Konfigurationsdatei verwendet, die Zugangsdaten aus `.env` lädt und ohne weitere Angabe einen Trockenlauf ausführt. Erst die Weitergabe von `--write` MUST schreiben. Der Exit-Code des Werkzeugs MUST vom Skript übernommen werden.
+Im Paket MUST ein ausführbares Python-Skript `migrate.py` liegen, das die Konfigurationsdatei verwendet, die Zugangsdaten aus `.env` lädt und ohne weitere Angabe einen Trockenlauf ausführt. Erst die Weitergabe von `--write` MUST schreiben. Der Exit-Code des Werkzeugs MUST vom Skript übernommen werden. Das Skript MUST nur die Python-Standardbibliothek verwenden.
 
 #### Scenario: Aufruf ohne Argumente
 
-- **WHEN** `./migrate.sh` im Paketverzeichnis ausgeführt wird
+- **WHEN** `./migrate.py` im Paketverzeichnis ausgeführt wird
 - **THEN** läuft ein Trockenlauf mit den Angaben aus der Konfigurationsdatei, es wird nichts übertragen und der Exit-Code ist 0
 
 #### Scenario: Aufruf mit Schreibschalter
 
-- **WHEN** `./migrate.sh --write` ausgeführt wird
+- **WHEN** `./migrate.py --write` ausgeführt wird
 - **THEN** werden die Objekte übertragen und der Bericht geschrieben
 
 #### Scenario: Fehlende Zugangsdaten

@@ -26,12 +26,12 @@
 
 - [x] 4.1 CLI-Option `--config <pfad>` einbauen: JSON mit `skip`, `map` und `report`; unbekannte Schlüssel führen zum Abbruch mit Nennung des Schlüssels; Befehlszeile hat Vorrang. Prüfen: Tests decken gültige Datei, fehlende Datei, falsches JSON, unbekannten Schlüssel und Vorrang ab.
 - [x] 4.2 `nextcloud-mailbox/migrate.config.json` mit den vereinbarten Ausschlüssen und Zuordnungen anlegen und im Paket dokumentieren. Prüfen: Trockenlauf über die Datei liefert dieselbe Zuordnung wie der Lauf mit Einzeloptionen.
-- [x] 4.3 `nextcloud-mailbox/migrate.sh` anlegen: Konfigurationsdatei verwenden, `.env` prüfen und mit klarer Meldung auf `.env.example` verweisen, Argumente durchreichen, Exit-Code übernehmen, ausführbar machen. Prüfen: `./migrate.sh` startet den Trockenlauf, `./migrate.sh` ohne `.env` bricht mit der Meldung ab.
-- [x] 4.4 Beide READMEs auf den Skriptaufruf umstellen (Trockenlauf, Schreiblauf, Konfigurationsdatei). Prüfen: die beschriebenen Aufrufe stimmen mit dem Skript überein.
+- [ ] 4.3 `nextcloud-mailbox/migrate.py` als Python-Skript mit Standardbibliothek anlegen (ersetzt das Shell-Skript): Konfigurationsdatei verwenden, `.env` prüfen und mit klarer Meldung auf `.env.example` verweisen, Argumente durchreichen, Exit-Code übernehmen, ausführbar machen. Prüfen: `./migrate.py` startet den Trockenlauf, `./migrate.py` ohne `.env` bricht mit der Meldung ab, und ein Python-Test deckt den Aufbau der Kommandozeile ab.
+- [ ] 4.4 Beide READMEs auf den Skriptaufruf umstellen (Trockenlauf, Schreiblauf, Konfigurationsdatei). Prüfen: die beschriebenen Aufrufe stimmen mit dem Python-Skript überein.
 
 ## 5. Übertragung durchführen
 
-- [ ] 5.1 Der Nutzer startet `./migrate.sh --write` selbst. Prüfen: Bericht `migration-report.json` liegt vor, Zahlen entsprechen dem Trockenlauf abzüglich der bereits vorhandenen Objekte.
+- [ ] 5.1 Der Nutzer startet `./migrate.py --write` selbst. Prüfen: Bericht `migration-report.json` liegt vor, Zahlen entsprechen dem Trockenlauf abzüglich der bereits vorhandenen Objekte.
 - [ ] 5.2 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im mailbox.org-Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
 - [ ] 5.3 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene und übersprungene Mengen, aufgetretene Besonderheiten). Prüfen: Abschnitt vorhanden und mit den Zahlen aus `migration-report.json` konsistent.
 - [ ] 5.4 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.

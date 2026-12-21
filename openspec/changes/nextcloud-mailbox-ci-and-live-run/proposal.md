@@ -9,7 +9,7 @@ Das Tool `nextcloud-mailbox` ist seit dem ersten Commit (2026-09-09) unveränder
 - Testaufruf reparieren: Vitest-Konfiguration so legen, dass `npm test -w nextcloud-mailbox` und der Aufruf aus dem Repo-Hauptordner beide die 44 vorhandenen Tests ausführen.
 - Root-Skripte ergänzen, damit Prüfungen aus dem Hauptordner einheitlich startbar sind (`test`, `check`).
 - GitHub-Pipeline instand setzen: reproduzierbare Installation (`npm ci`), Testlauf, Typprüfung und Biome-Prüfung auf Node 20 und 22.
-- Den Lauf wiederholbar machen: Auswahl, Zuordnungen und Berichtspfad stehen in einer Konfigurationsdatei, gestartet wird über ein Skript, Trockenlauf bleibt die Voreinstellung.
+- Den Lauf wiederholbar machen: Auswahl, Zuordnungen und Berichtspfad stehen in einer Konfigurationsdatei, gestartet wird über ein Python-Skript, Trockenlauf bleibt die Voreinstellung.
 - Einen echten Migrationslauf ermöglichen: zuerst Trockenlauf gegen die reale Nextcloud-Instanz, Ergebnis prüfen, dann Übertragung mit `--write` und Bericht als JSON ablegen. Den Schreiblauf startet der Nutzer selbst über das Skript.
 - Ergebnis des Laufs dokumentieren (was übertragen wurde, was übersprungen wurde, welche Grenzen sichtbar wurden).
 - OpenSpec als Planungsgrundlage im Repo etablieren.
