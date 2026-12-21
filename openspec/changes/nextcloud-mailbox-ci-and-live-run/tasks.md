@@ -54,10 +54,10 @@
 ## 8. Teilen, Prüfung, Doku
 
 - [ ] 8.1 Teilen in der Oberfläche: Katja gibt ihren Kalender `Personal` für Gunnar und Nepomuk frei, Nepomuks Kalender für Katja und Gunnar. Prüfen: beide Konten sehen den jeweils anderen Kalender.
-- [ ] 8.2 Zahlen auf der Zielseite gegen den Export prüfen (Kalender und Adressbücher). Prüfen: Differenz je Kollektion ist erklärt.
-- [ ] 8.3 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
-- [ ] 8.4 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene Mengen, Zielkonten, Besonderheiten). Prüfen: Abschnitt vorhanden und mit den gemeldeten Zahlen konsistent.
-- [ ] 8.5 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
+- [x] 8.2 Zahlen auf der Zielseite gegen den Export prüfen (Kalender und Adressbücher). Prüfen: Differenz je Kollektion ist erklärt.
+- [x] 8.3 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
+- [x] 8.4 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene Mengen, Zielkonten, Besonderheiten). Prüfen: Abschnitt vorhanden und mit den gemeldeten Zahlen konsistent.
+- [x] 8.5 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
 
 ## 9. Vorprüfung vor dem Commit
 
