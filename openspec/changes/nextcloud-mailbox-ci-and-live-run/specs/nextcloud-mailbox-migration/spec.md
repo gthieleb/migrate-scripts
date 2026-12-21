@@ -111,6 +111,43 @@ Das Werkzeug MUST die Postfach-Kollektionen der Terminplanung, virtuelle Kalende
 - **WHEN** die Quelle einen virtuellen Geburtstagskalender enthält
 - **THEN** wird dieser nicht übertragen und nicht als Fehler gezählt
 
+### Requirement: Drosselung zwischen Schreibzugriffen
+
+Das Werkzeug MUST zwischen aufeinanderfolgenden Schreibzugriffen eine Pause einhalten. Die Pause MUST einstellbar sein und einen von Null verschiedenen Standardwert haben.
+
+#### Scenario: Standardpause
+
+- **WHEN** das Werkzeug ohne eigene Pausenangabe läuft
+- **THEN** liegen zwischen zwei Schreibzugriffen messbare Pausen
+
+#### Scenario: Eigene Pause
+
+- **WHEN** die Pause ausdrücklich größer gesetzt wird
+- **THEN** verwendet das Werkzeug den angegebenen Wert
+
+### Requirement: Wiederholung bei Ratenbegrenzung und Serverfehlern
+
+Lehnt die Zielseite einen Schreibzugriff mit HTTP 429 oder einem Status zwischen 500 und 599 ab, MUST das Werkzeug den Zugriff nach einer Wartezeit wiederholen. Eine genannte Wartezeit (`Retry-After`) MUST beachtet werden, sonst MUST die Wartezeit mit jedem Versuch wachsen. Nach einer begrenzten Zahl von Versuchen MUST der Vorgang als Fehler gezählt werden, ohne den Lauf abzubrechen.
+
+#### Scenario: Zielseite bremst den Lauf
+
+- **WHEN** die Zielseite einen Schreibzugriff mit 429 ablehnt
+- **THEN** wartet das Werkzeug und wiederholt den Zugriff, statt ihn sofort als Fehler zu zählen
+
+#### Scenario: Dauerhafte Ablehnung
+
+- **WHEN** ein Objekt auch nach allen Versuchen abgelehnt wird
+- **THEN** wird es als Fehler gezählt und der Lauf setzt mit dem nächsten Objekt fort
+
+### Requirement: Fehlermeldungen nennen Status und Antwort
+
+Bei einem abgelehnten Schreibzugriff MUST die Fehlermeldung im Bericht den HTTP-Status und einen kurzen Auszug der Antwort der Zielseite enthalten, damit die Ursache ohne Nachstellen erkennbar ist.
+
+#### Scenario: Abgelehntes Objekt
+
+- **WHEN** die Zielseite ein Objekt mit Status 400 ablehnt
+- **THEN** enthält die Fehlermeldung den Status 400 und einen Auszug des Antworttexts
+
 ### Requirement: Keine Veränderung der Quelle
 
 Das Werkzeug MUST auf der Quellseite ausschließlich lesend arbeiten.
