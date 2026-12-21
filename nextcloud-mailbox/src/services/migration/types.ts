@@ -31,6 +31,10 @@ export interface CollectionReport {
   // Calendar objects dropped by --since before the write attempt. They are
   // read from the source (part of `fetched`) but deliberately not transferred.
   skippedBySince: number;
+  // Display reminders that received the missing DESCRIPTION before the write
+  // (mailbox.org rejects them with HTTP 400 otherwise). In a dry run this is
+  // the number that would have been completed: nothing was sent.
+  remindersCompleted: number;
   errors: string[];
   // Set when the collection was excluded by --skip. Such a collection is
   // listed for transparency but never fetched or transferred.
@@ -61,6 +65,7 @@ export interface MigrationReport {
     created: number;
     skippedExisting: number;
     skippedBySince: number;
+    remindersCompleted: number;
     failed: number;
   };
 }

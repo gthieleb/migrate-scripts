@@ -33,6 +33,8 @@ Fehlt eine in `--map` genannte Zielkollektion, bricht das Werkzeug ab. Mit `--cr
 
 Zwischen zwei Schreibzugriffen liegt eine Pause gegen die Ratenbegrenzung von mailbox.org. Sie steht als `delay` in der Konfigurationsdatei (Millisekunden, Standard 100, `0` schaltet sie ab) und lässt sich mit `--delay <ms>` übersteuern. Lesen wartet nie, und abgelehnte Schreibzugriffe (HTTP 429 und 500 bis 599) werden bis zu fünfmal wiederholt.
 
+Trägt eine Erinnerung eines Termins den Typ `ACTION:DISPLAY`, aber keinen Text, ergänzt das Werkzeug vor dem Schreiben die Terminüberschrift als Text; fehlt auch die Überschrift, steht dort `Erinnerung`. mailbox.org (Open-Xchange) lehnt solche Erinnerungen sonst mit HTTP 400 und „The supplied reminder is invalid“ ab. Erinnerungen mit Text bleiben unverändert, ebenso `AUDIO`- und `EMAIL`-Erinnerungen. Die Zahl der Ergänzungen steht je Kollektion und in der Summe im Bericht (`remindersCompleted`); im Trockenlauf wird nur gezählt, nichts geschrieben.
+
 ### Export als Datei
 
 Statt jedes Objekt einzeln zu übertragen, kann das Werkzeug die Quellkollektionen in Dateien schreiben, die die Zielseite über ihren Import einliest. In diesem Modus wird ausschließlich die Quelle gelesen, die Zielseite bleibt unberührt:

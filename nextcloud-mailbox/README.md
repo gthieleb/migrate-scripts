@@ -72,6 +72,10 @@ Gestartet wird über das Skript, das selbst in sein Verzeichnis wechselt:
 
 `--since <YYYY-MM-DD>` wirkt in beiden Richtungen gleich: beim Export und beim Übertragen. Ausgelassene Termine erscheinen je Kalender im Bericht als `skippedBySince` und in der Textausgabe als „wegen --since ausgelassen“; die Zahl der geladenen Objekte bleibt die Summe aus erstellt, vorhanden, ausgelassen und Fehlern. Adressbücher werden nie gefiltert.
 
+### Erinnerungen ohne Text
+
+mailbox.org (Open-Xchange) weist einen Termin mit HTTP 400 und „The supplied reminder is invalid“ ab, wenn eine Erinnerung mit `ACTION:DISPLAY` keinen `DESCRIPTION`-Text trägt. Vor dem Schreiben ergänzt das Werkzeug deshalb bei jeder solchen Erinnerung die Terminüberschrift als Text; fehlt auch die Überschrift, steht dort `Erinnerung`. Erinnerungen mit Text bleiben unverändert, `AUDIO`- und `EMAIL`-Erinnerungen ebenfalls. Die Ergänzung erfolgt mit `ical.js`, also mit korrekter Maskierung (`\,` `\;` `\n`) und Zeilenfaltung; Zeitzonen und `DTSTART`/`DTEND` bleiben erhalten. Der Bericht nennt die Zahl je Kollektion und in der Summe als `remindersCompleted`; im Trockenlauf wird dieselbe Zahl gezählt, aber nichts geschrieben.
+
 ### Export als Datei (Import bei mailbox.org)
 
 Für Ziele, die viele Einzelzugriffe begrenzen, schreibt das Werkzeug die Quellkollektionen als Dateien. In diesem Modus wird nur die Quelle gelesen; die Zielseite wird nicht kontaktiert und `MAILBOX_*` ist nicht nötig:
@@ -110,6 +114,7 @@ Zusätzliche Argumente wie `--skip`, `--map`, `--create-missing`, `--calendars`,
 | Fehlertext | Der Bericht nennt Statuscode und bis zu 200 Zeichen des Antworttexts, damit eine Ablehnung wie HTTP 400 erklärbar wird |
 | Export | `--export <verzeichnis>` schreibt je Kollektion eine Datei (`.ics`/`.vcf`), liest nur die Quelle und braucht keine Zielseite; `--since` filtert Kalendertermine; jede Datei wird vor dem Ablegen zurückgelesen und gezählt |
 | Zeitfilter | `--since <YYYY-MM-DD>` wirkt auch beim Übertragen: Termine vor dem Stichtag werden nach dem Lesen ausgelassen (Adressbücher unberührt), je Kalender als `skippedBySince` berichtet, im Trockenlauf nur gezählt |
+| Erinnerungen | `ACTION:DISPLAY` ohne `DESCRIPTION` bekommt vor dem Schreiben die Terminüberschrift als Text (sonst `Erinnerung`); mailbox.org lehnt solche Erinnerungen sonst mit HTTP 400 ab; Zähler `remindersCompleted` je Kollektion und in der Summe |
 
 ## Entwicklung
 

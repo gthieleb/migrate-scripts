@@ -48,7 +48,7 @@
 - [ ] 7.4 App-Passwörter für Katja und Nepomuk über die sichere Eingabeseite annehmen, in 1Password ablegen (`mailbox.org — Katja Stolzenberg (CalDAV/CardDAV-Ziel)`, `mailbox.org — Nepomuk Stolzenberg (CalDAV/CardDAV-Ziel)`) und per Hash nachweisen. Prüfen: `MATCH` für beide, `op`-Item vorhanden.
 - [x] 7.5 Übertragung in Katjas Konto: Kalender `Personal` und Adressbuch `Kontakte` anlegen, 864 Termine ab 2025 und 784 Kontakte schreiben, Pause und Wiederholung aktiv. Prüfen: Bericht ohne Fehler, Zahlen stimmen mit dem Export überein. Ergebnis: 864 und 784 erstellt, 0 Fehler; am Ziel nachgezählt, Stichprobe stimmt.
 - [ ] 7.6 Kalender in Nepomuks Konto anlegen und die Quellzuordnung klären (in Nextcloud gibt es keinen eigenen Kalender für ihn). Prüfen: Entscheidung des Nutzers liegt vor, Kalender vorhanden.
-- [ ] 7.8 Erinnerungen ohne Text ergänzen: bei `ACTION:DISPLAY` ohne `DESCRIPTION` die Terminüberschrift als Text einsetzen, vorhandene Erinnerungen unverändert lassen, Zahl je Kollektion im Bericht. Prüfen: Tests decken fehlenden Text, vorhandenen Text, fehlende Überschrift und die Zählung im Bericht ab.
+- [x] 7.8 Erinnerungen ohne Text ergänzen: bei `ACTION:DISPLAY` ohne `DESCRIPTION` die Terminüberschrift als Text einsetzen, vorhandene Erinnerungen unverändert lassen, Zahl je Kollektion im Bericht. Prüfen: Tests decken fehlenden Text, vorhandenen Text, fehlende Überschrift und die Zählung im Bericht ab.
 - [x] 7.7 Zeitfilter `--since` auch im Schreibpfad: Termine vor dem Stichtag werden nicht übertragen, Kontakte bleiben unberührt, der Bericht nennt je Kalender die ausgelassenen Termine; dieselbe Regel wie beim Export. Prüfen: Tests decken Termin davor, wiederkehrenden Termin und Adressbücher ab.
 
 ## 8. Teilen, Prüfung, Doku
