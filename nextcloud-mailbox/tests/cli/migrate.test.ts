@@ -109,4 +109,32 @@ describe("parseArgs", () => {
   it("still rejects unknown arguments", () => {
     expect(() => parseArgs(["--nope"])).toThrow(MigrationConfigError);
   });
+
+  it("parses --config", () => {
+    const args = parseArgs(["--config", "run.json"]);
+    expect(args.config).toBe("run.json");
+    expect(args.write).toBe(false);
+  });
+
+  it("rejects --config without a value", () => {
+    expect(() => parseArgs(["--config"])).toThrow(MigrationConfigError);
+    expect(() => parseArgs(["--config"])).toThrow(/Fehlender Wert für --config/);
+  });
+
+  it("keeps --config next to the CLI overrides", () => {
+    const args = parseArgs([
+      "--config",
+      "run.json",
+      "--skip",
+      "Aufgaben",
+      "--map",
+      "Contacts=Kontakte",
+      "--report",
+      "cli.json",
+    ]);
+    expect(args.config).toBe("run.json");
+    expect(args.skip).toEqual(["Aufgaben"]);
+    expect(args.mapping).toEqual([{ source: "Contacts", target: "Kontakte" }]);
+    expect(args.report).toBe("cli.json");
+  });
 });
