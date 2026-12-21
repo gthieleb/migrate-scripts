@@ -5,7 +5,6 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "migrate": "node --env-file=.env --import=tsx src/cli/migrate.ts",
     "test": "vitest --run",
     "check": "biome check",
     "format": "biome check --write"
