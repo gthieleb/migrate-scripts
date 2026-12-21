@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
-    include: ["nextcloud-mailbox/tests/**/*.{test,spec}.{js,ts}"],
+    include: ["tests/**"],
     clearMocks: true,
     restoreMocks: true,
     mockReset: true,

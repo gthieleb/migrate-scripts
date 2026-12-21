@@ -55,6 +55,18 @@ npm run migrate -- --write --calendars "Persönlich,Arbeit" --addressbooks Konta
 | Dateinamen | `<uid>.ics`/`<uid>.vcf` mit sanitierten Zeichen (UID bleibt im Objekt erhalten) |
 | Skalierung | Sequenziell, ein PUT pro Objekt; Nextcloud-seitig werden alle Objekte per Multiget geladen |
 
+## Entwicklung
+
+Alle Kommandos laufen in diesem Verzeichnis (`nextcloud-mailbox/`):
+
+```bash
+npm test         # Testsuite (vitest) ausführen
+npm run check    # Format- und Lint-Prüfung, verändert keine Dateien
+npm run format   # Formatierung anwenden (schreibt Dateien)
+```
+
+Im Hauptordner prüfen `npm test` und `npm run check` ebenfalls dieses Paket (Workspace-Aufruf).
+
 ## Architektur
 
 ```
