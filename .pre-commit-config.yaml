@@ -15,19 +15,13 @@ exclude: |
     (^|/)\.env$
   )
 
-# Temporary: `package.json`, `vitest.config.ts`, `.github/workflows/ci.yml` and
-# `nextcloud-mailbox/` are owned by a parallel branch. Touching their trailing
-# whitespace here would only cause merge conflicts, so the whitespace hooks skip
-# them until that branch lands. Remove both `exclude:` lines afterwards.
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
       - id: check-yaml
       - id: end-of-file-fixer
-        exclude: ^(package\.json$|vitest\.config\.ts$|\.github/workflows/ci\.yml$|nextcloud-mailbox/)
       - id: trailing-whitespace
-        exclude: ^(package\.json$|vitest\.config\.ts$|\.github/workflows/ci\.yml$|nextcloud-mailbox/)
       - id: check-merge-conflict
       - id: detect-private-key
       - id: check-added-large-files
