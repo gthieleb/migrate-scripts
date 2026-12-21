@@ -29,7 +29,7 @@ Live-Verifiziert: Dieses Passwort funktioniert für `https://dav.mailbox.org/cal
 
 ## Verwendung
 
-Eine `.env` in diesem Verzeichnis ist Pflicht (Vorlage: [`.env.example`](./.env.example)); fehlt sie, bricht `migrate.sh` mit einem Hinweis ab. Gebraucht werden `NC_URL`, `NC_USER`, `NC_APP_PASSWORD`, `MAILBOX_EMAIL` und `MAILBOX_PASSWORD`.
+Eine `.env` in diesem Verzeichnis ist Pflicht (Vorlage: [`.env.example`](./.env.example)); fehlt sie, bricht `migrate.py` mit einem Hinweis ab. Gebraucht werden `NC_URL`, `NC_USER`, `NC_APP_PASSWORD`, `MAILBOX_EMAIL` und `MAILBOX_PASSWORD`.
 
 Die Einstellungen des Laufs stehen in [`migrate.config.json`](./migrate.config.json):
 
@@ -44,15 +44,15 @@ Gestartet wird über das Skript, das selbst in sein Verzeichnis wechselt:
 ```bash
 # Trockenlauf (Default): zeigt, was übertragen würde, schreibt nichts
 # Bericht landet in dry-run-report.json, damit die Schreibbilanz erhalten bleibt
-./migrate.sh
+./migrate.py
 
 # Tatsächlich schreiben (bestehende Objekte mit gleicher UID werden übersprungen)
 # Bericht landet in migration-report.json aus der Konfigurationsdatei
-./migrate.sh --write
+./migrate.py --write
 
 # Einzelne Angaben übersteuern die Konfigurationsdatei
-./migrate.sh --write --calendars "Persönlich,Arbeit" --addressbooks Kontakte
-./migrate.sh --skip "Contact birthdays" --map "Contacts=Kontakte"
+./migrate.py --write --calendars "Persönlich,Arbeit" --addressbooks Kontakte
+./migrate.py --skip "Contact birthdays" --map "Contacts=Kontakte"
 ```
 
 Zusätzliche Argumente wie `--skip`, `--map`, `--calendars`, `--addressbooks` und `--report` werden unverändert an das Werkzeug weitergereicht und haben Vorrang vor der Konfigurationsdatei. Der Exit-Code des Werkzeugs ist der Exit-Code des Skripts.
@@ -91,7 +91,7 @@ src/services/migration/
   runner.ts            Orchestrierung, Name-Mapping, Dry-Run, Report
   types.ts             geteilte Typen (DavCollection, DavObject, Report)
 src/cli/
-  migrate.ts           CLI-Entry (Aufruf über ./migrate.sh)
+  migrate.ts           CLI-Entry (Aufruf über ./migrate.py)
   connectionCheck.ts   Verbindungsprüfungen mit typisierten Hinweisen
 ```
 

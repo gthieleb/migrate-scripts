@@ -20,3 +20,5 @@ jobs:
       - run: npm test
       - run: npx tsc --noEmit
       - run: npx biome ci
+      - name: Python-Tests (Startskript der Migration)
+        run: python3 -m unittest discover -s nextcloud-mailbox/tests -p "test_migrate_script.py" -v

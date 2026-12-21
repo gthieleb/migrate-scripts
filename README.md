@@ -21,8 +21,8 @@ Die Migration liegt im Paket [`nextcloud-mailbox/`](./nextcloud-mailbox/). Dort 
 Auswahl, Zuordnungen und Berichtspfad stehen in [`nextcloud-mailbox/migrate.config.json`](./nextcloud-mailbox/migrate.config.json). Gestartet wird über das Skript, von überall im Repository:
 
 ```bash
-./nextcloud-mailbox/migrate.sh            # Trockenlauf, schreibt nichts
-./nextcloud-mailbox/migrate.sh --write    # überträgt die Objekte
+./nextcloud-mailbox/migrate.py            # Trockenlauf, schreibt nichts
+./nextcloud-mailbox/migrate.py --write    # überträgt die Objekte
 ```
 
 Das Skript wechselt selbst in sein Verzeichnis, reicht zusätzliche Argumente wie `--skip`, `--map`, `--calendars` oder `--addressbooks` weiter und übernimmt den Exit-Code des Werkzeugs. Details: [README des Pakets](./nextcloud-mailbox/README.md).
