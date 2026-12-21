@@ -81,8 +81,41 @@ Das Werkzeug MUST eine Zuordnung Quelle zu Ziel per Namen annehmen können (`--m
 
 #### Scenario: Ziel der Zuordnung fehlt
 
-- **WHEN** die genannte Zielkollektion auf der Zielseite nicht existiert
+- **WHEN** die genannte Zielkollektion auf der Zielseite nicht existiert und das Anlegen nicht erlaubt ist
 - **THEN** bricht das Werkzeug ab und überträgt nichts
+
+### Requirement: Fehlende Zielkollektionen werden angelegt
+
+Mit der ausdrücklichen Erlaubnis (`--create-missing`) MUST das Werkzeug eine genannte, aber fehlende Zielkollektion anlegen: einen Kalender per `MKCALENDAR`, ein Adressbuch per `MKCOL` mit dem Typ Adressbuch. Ohne diese Erlaubnis MUST es beim bisherigen Abbruch bleiben. Im Trockenlauf MUST das Werkzeug das Anlegen nur ankündigen und nichts anlegen. Ein bereits vorhandener Name MUST als vorhanden gelten und keinen Fehler auslösen.
+
+#### Scenario: Kalender wird angelegt
+
+- **WHEN** das Werkzeug mit `--create-missing --map "Personal (katja)=Personal"` läuft und der Zielkalender `Personal` fehlt
+- **THEN** legt es den Kalender an und schreibt die Objekte hinein
+
+#### Scenario: Trockenlauf kündigt nur an
+
+- **WHEN** derselbe Lauf ohne `--write` stattfindet
+- **THEN** nennt der Bericht den anzulegenden Kalender, und auf der Zielseite entsteht nichts
+
+#### Scenario: Kollektion ist schon da
+
+- **WHEN** die genannte Zielkollektion bereits existiert
+- **THEN** wird sie verwendet, ohne dass ein Fehler gemeldet wird
+
+### Requirement: Ressourcenname entspricht der Kennung
+
+Beim Schreiben MUST der Ressourcenname eines Objekts auf der Zielseite die Kennung des Objekts sein. Zeichen, die im Pfad nicht zulässig sind, MUST kodiert werden; zulässige Zeichen wie `@` MUST unverändert bleiben. Grund: Open-Xchange lehnt Objekte ab, deren Kennung und Ressourcenname voneinander abweichen, und zwar mit Status 400 ohne brauchbare Begründung.
+
+#### Scenario: Kennung mit At-Zeichen
+
+- **WHEN** ein Termin die Kennung `040000008200E0@example` trägt
+- **THEN** lautet der Ressourcenname auf der Zielseite genauso und wird nicht verändert
+
+#### Scenario: Kennung mit Schrägstrich
+
+- **WHEN** eine Kennung ein Zeichen enthält, das im Pfad nicht zulässig ist
+- **THEN** wird dieses Zeichen kodiert, der Rest der Kennung bleibt unverändert
 
 ### Requirement: Bericht als Datei
 

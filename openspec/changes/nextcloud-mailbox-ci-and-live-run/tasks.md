@@ -16,8 +16,7 @@
 
 - [x] 3.1 Lokale `.env` aus `.env.example` erzeugen und die Werte über den vereinbarten Kanal einsetzen, ohne Werte im Gespräch zu nennen. Prüfen: Datei existiert, ist nicht versioniert (`git status` zeigt sie nicht), Werte stammen aus der Eingabe des Nutzers.
 - [x] 3.2 Trockenlauf mit Bericht starten (`--report dry-run-report.json`). Prüfen: Lauf endet ohne Fehler, Bericht nennt je Kollektion die Anzahl der Objekte.
-- [ ] 3.3 Zahlen aus dem Trockenlauf gegen die Erwartung des Nutzers abgleichen und die Zielzuordnung je Kalender und Adressbuch prüfen. Prüfen: Nutzer bestätigt die Zuordnung, oder die Auswahl wird per `--calendars`/`--addressbooks` eingeschränkt und der Trockenlauf wiederholt.
-
+- [x] 3.3 Zahlen aus dem Trockenlauf gegen die Erwartung des Nutzers abgleichen und die Zielzuordnung je Kalender und Adressbuch prüfen. Prüfen: Nutzer bestätigt die Zuordnung, oder die Auswahl wird per `--calendars`/`--addressbooks` eingeschränkt und der Trockenlauf wiederholt.
 - [x] 3.4 Zielkollektionen in mailbox.org anlegen (Kalender `Personal`, `Personal (katja)`, Adressbuch `Kontakte (katja)`). Prüfen: `fetchCalendars` und `fetchAddressBooks` auf der Zielseite nennen sie.
 - [x] 3.5 CLI-Optionen `--skip <name>` und `--map <quelle>=<ziel>` implementieren, samt Tests für Ausschluss, Vorrang der Zuordnung und Abbruch bei fehlendem Ziel. Prüfen: `npm test` grün, neue Tests decken beide Optionen ab.
 - [x] 3.6 Trockenlauf mit Ausschlüssen und Zuordnungen wiederholen. Prüfen: Bericht zeigt `Personal` → `Personal`, `Personal (katja)` → `Personal (katja)`, `Contacts` → `Kontakte`, `Contacts (katja)` → `Kontakte (katja)`, und die virtuellen Sammlungen fehlen.
@@ -34,30 +33,40 @@
 - [x] 5.1 Drosselung einbauen: Pause zwischen Schreibzugriffen mit einstellbarem Wert und sicherem Standard, konfigurierbar über `--delay` und Konfigurationsdatei. Prüfen: Tests decken Standard, Überschreiben und die Wirkung auf die Aufrufreihenfolge ab.
 - [x] 5.2 Wiederholung bei 429 und 5xx mit `Retry-After` und wachsendem Abstand, begrenzte Versuchszahl, danach Fehlerzählung ohne Abbruch. Prüfen: Tests mit nachgestellten Antworten 429, 500 und dauerhafter Ablehnung.
 - [x] 5.3 Fehlermeldungen um Statuscode und kurzen Antwortauszug ergänzen. Prüfen: Test prüft, dass die Meldung beides enthält.
-- [ ] 5.4 Ursache der 353 abgelehnten Kalenderobjekte (Status 400) mit dem erweiterten Fehlertext bestimmen und dokumentieren. Prüfen: Ursache benannt, Entscheidung getroffen, ob diese Objekte übertragen werden können.
 
-## 6. Übertragung durchführen
+## 6. Export in Dateien
 
-- [ ] 6.1 Export-Modus im Werkzeug bauen: `--export <verzeichnis>` schreibt je gewählter Kollektion eine Datei (`<kollektion>.ics` beziehungsweise `<kollektion>.vcf`), erzeugt mit `ical.js`, liest die Datei vor dem Ablegen zur Kontrolle wieder ein und bricht bei Abweichung ab. Prüfen: Tests decken Kalender, Adressbuch, Rundlauf (schreiben, einlesen, gleiche Objektzahl) und den Abbruch bei fehlerhafter Datei ab.
-- [ ] 6.2 Zeitfilter `--since <datum>` im Export: Termine ab dem Stichtag, wiederkehrende Termine mit möglichem Vorkommen ab dem Stichtag. Prüfen: Tests decken Termin davor, Termin danach, wiederkehrenden Termin aus der Vergangenheit mit und ohne Ende ab.
-- [ ] 6.3 Export für die vier gewählten Kollektionen ausführen: `Personal (katja)` mit `--since 2025-01-01`, dazu `Kontakte` und `Kontakte (katja)` ohne Filter. Prüfen: Werkzeug meldet je Datei gelesene, behaltene und geschriebene Objekte, Rundlaufprüfung bestanden.
-- [ ] 6.4 Ziel aufräumen: den teilbefüllten Kalender `Personal (katja)` im mailbox.org löschen und leer neu anlegen. Prüfen: Kalender hat 0 Termine.
-- [ ] 6.5 Import über die Oberfläche: `Personal (katja)` mit der gefilterten Kalenderdatei, `Kontakte` und `Kontakte (katja)` mit den Adressbuchdateien. Prüfen: nach dem Import zeigt der Kalender Termine, und die Zahl entspricht der Datei.
-- [ ] 6.6 Zahlen auf der Zielseite gegen die Quelle prüfen (Kalender und Adressbücher). Prüfen: Differenz je Kollektion ist erklärt.
-- [ ] 6.7 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im mailbox.org-Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
-- [ ] 6.8 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene und übersprungene Mengen, aufgetretene Besonderheiten). Prüfen: Abschnitt vorhanden und mit den gemeldeten Zahlen konsistent.
-- [ ] 6.9 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
+- [x] 6.1 Export-Modus im Werkzeug bauen: `--export <verzeichnis>` schreibt je gewählter Kollektion eine Datei (`<kollektion>.ics` beziehungsweise `<kollektion>.vcf`), erzeugt mit `ical.js`, liest die Datei vor dem Ablegen zur Kontrolle wieder ein und bricht bei Abweichung ab. Prüfen: Tests decken Kalender, Adressbuch, Rundlauf (schreiben, einlesen, gleiche Objektzahl) und den Abbruch bei fehlerhafter Datei ab.
+- [x] 6.2 Zeitfilter `--since <datum>` im Export: Termine ab dem Stichtag, wiederkehrende Termine mit möglichem Vorkommen ab dem Stichtag. Prüfen: Tests decken Termin davor, Termin danach, wiederkehrenden Termin aus der Vergangenheit mit und ohne Ende ab.
+- [x] 6.3 Export ausführen: `Personal (katja)` mit `--since 2025-01-01`, dazu `Contacts` und `Contacts (katja)`. Prüfen: Werkzeug meldet 869 von 4715 Terminen, 327 und 784 Kontakte, Rundlaufprüfung bestanden, Datei mit fremdem Parser gegengeprüft.
 
-## 7. Vorprüfung vor dem Commit
+## 7. Zielkollektionen, Ressourcennamen, Konten
 
-- [x] 7.1 `.pre-commit-config.yaml` mit `gitleaks` und den Basisprüfungen aus `pre-commit-hooks` anlegen und sinnvolle Ausschlüsse für `node_modules/` und Berichtsdateien eintragen. Prüfen: `pre-commit run --all-files` endet ohne Befund.
-- [x] 7.2 `pre-commit` per `uv` in `~/.venv` bereitstellen und im Repository aktivieren (`pre-commit install`). Prüfen: `.git/hooks/pre-commit` existiert, ein normaler Commit läuft durch die Hooks.
-- [x] 7.3 Gegenprobe für den Geheimnisschutz: eine Wegwerfdatei mit einem erkennbaren Testschlüssel anlegen, `pre-commit run --files` darauf anwenden, Blockade beobachten und die Datei wieder löschen. Prüfen: der Hook blockiert, nach dem Löschen ist der Arbeitsbaum sauber.
+- [ ] 7.1 Anlegen fehlender Zielkollektionen per `--create-missing`: Kalender mit `MKCALENDAR`, Adressbuch mit `MKCOL` und Adresstyp; im Trockenlauf nur ankündigen; vorhandener Name gilt als vorhanden. Prüfen: Tests decken Kalender, Adressbuch, Trockenlauf und vorhandenen Namen ab; die Anfragen werden gegen nachgestellte Antworten geprüft.
+- [ ] 7.2 Ressourcenname gleich Kennung: Kennungen unverändert als Dateinamen verwenden, nur im Pfad unzulässige Zeichen kodieren. Prüfen: Tests decken Kennung mit `@`, Kennung mit Schrägstrich und eine Kennung ohne Sonderzeichen ab.
+- [ ] 7.3 Ursache der 353 abgelehnten Kalenderobjekte (Status 400) am echten Ziel bestätigen und dokumentieren. Prüfen: ein Termin, dessen Kennung zuvor abgelehnt wurde, wird angenommen; Ergebnis im Bericht oder in der Doku genannt.
+- [ ] 7.4 App-Passwörter für Katja und Nepomuk über die sichere Eingabeseite annehmen, in 1Password ablegen (`mailbox.org — Katja Stolzenberg (CalDAV/CardDAV-Ziel)`, `mailbox.org — Nepomuk Stolzenberg (CalDAV/CardDAV-Ziel)`) und per Hash nachweisen. Prüfen: `MATCH` für beide, `op`-Item vorhanden.
+- [ ] 7.5 Übertragung in Katjas Konto: Kalender `Personal` und Adressbuch `Kontakte` anlegen, 869 Termine ab 2025 und 784 Kontakte schreiben, Pause und Wiederholung aktiv. Prüfen: Bericht ohne Fehler, Zahlen stimmen mit dem Export überein.
+- [ ] 7.6 Kalender in Nepomuks Konto anlegen und die Quellzuordnung klären (in Nextcloud gibt es keinen eigenen Kalender für ihn). Prüfen: Entscheidung des Nutzers liegt vor, Kalender vorhanden.
 
-## 8. Abschluss
+## 8. Teilen, Prüfung, Doku
 
-- [ ] 8.1 `openspec validate nextcloud-mailbox-ci-and-live-run --strict` und `npx tsc --noEmit` und `npm test` ausführen. Prüfen: alle drei ohne Fehler.
-- [ ] 8.2 Ergebnisse committen und pushen, Pipeline erneut beobachten. Prüfen: Pipeline grün, Arbeitsbaum ohne ungewollte Dateien.
+- [ ] 8.1 Teilen in der Oberfläche: Katja gibt ihren Kalender `Personal` für Gunnar und Nepomuk frei, Nepomuks Kalender für Katja und Gunnar. Prüfen: beide Konten sehen den jeweils anderen Kalender.
+- [ ] 8.2 Zahlen auf der Zielseite gegen den Export prüfen (Kalender und Adressbücher). Prüfen: Differenz je Kollektion ist erklärt.
+- [ ] 8.3 Stichprobe auf der Zielseite: je Kalender und Adressbuch ein übertragenes Objekt im Webinterface öffnen und mit der Quelle vergleichen. Prüfen: Inhalt und Datum stimmen überein.
+- [ ] 8.4 Ergebnis in `nextcloud-mailbox/README.md` dokumentieren (Datum, übertragene Mengen, Zielkonten, Besonderheiten). Prüfen: Abschnitt vorhanden und mit den gemeldeten Zahlen konsistent.
+- [ ] 8.5 Berichtsdateien und `.env` dürfen nicht versioniert werden. Prüfen: `git status` zeigt weder `.env` noch `*-report.json`.
+
+## 9. Vorprüfung vor dem Commit
+
+- [x] 9.1 `.pre-commit-config.yaml` mit `gitleaks` und den Basisprüfungen aus `pre-commit-hooks` anlegen und sinnvolle Ausschlüsse für `node_modules/` und Berichtsdateien eintragen. Prüfen: `pre-commit run --all-files` endet ohne Befund.
+- [x] 9.2 `pre-commit` per `uv` in `~/.venv` bereitstellen und im Repository aktivieren (`pre-commit install`). Prüfen: `.git/hooks/pre-commit` existiert, ein normaler Commit läuft durch die Hooks.
+- [x] 9.3 Gegenprobe für den Geheimnisschutz: eine Wegwerfdatei mit einem erkennbaren Testschlüssel anlegen, `pre-commit run --files` darauf anwenden, Blockade beobachten und die Datei wieder löschen. Prüfen: der Hook blockiert, nach dem Löschen ist der Arbeitsbaum sauber.
+
+## 10. Abschluss
+
+- [ ] 10.1 `openspec validate nextcloud-mailbox-ci-and-live-run --strict` und `npx tsc --noEmit` und `npm test` ausführen. Prüfen: alle drei ohne Fehler.
+- [ ] 10.2 Ergebnisse committen und pushen, Pipeline erneut beobachten. Prüfen: Pipeline grün, Arbeitsbaum ohne ungewollte Dateien.
 
 ## Workflow follow-up
 
